@@ -5,6 +5,17 @@ All notable changes to this project are documented here. Versions follow
 
 ## [Unreleased]
 
+## [0.1.2] - not released
+
+### Fixed
+- 0.1.1 hung at start on the camera right after "isp: sensor": the switch
+  to the daylight scene ran before any frame flowed and never returned, so
+  no picture was served. It now runs in a thread of its own once the frame
+  thread has seen frames, and logs before and after; start-up no longer
+  waits for it.
+- Every start-up step is logged (ISP running, VI channel, encoder, scene,
+  white balance) so a hang on the camera shows where it stopped.
+
 ## [0.1.1] - not released
 
 ### Fixed

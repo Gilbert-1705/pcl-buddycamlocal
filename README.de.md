@@ -6,11 +6,11 @@ Lokale Firmware für die Buddy3D-Druckerkamera, verwaltet aus
 Prusa Connect Local. Die Kamera spricht nur mit deinem eigenen Netz: keine
 Hersteller-App, keine Cloud.
 
-> **Stand: frühe Entwicklung (0.1.1, privat).** Die Firmware liefert
+> **Stand: frühe Entwicklung (0.1.2, privat).** Die Firmware liefert
 > JPEG-Bilder über HTTP mit Passwort; eine Seite in Connect Local füllt ihre
 > Einstellungsdatei aus. 0.1.0 lief auf einer Kamera (WLAN, Bilder,
-> Passwort); 0.1.1 behebt deren Log- und Farbprobleme und ist auf einer
-> Kamera noch nicht getestet. Kopplung mit Connect Local, an die
+> Passwort); 0.1.1/0.1.2 beheben deren Log- und Farbprobleme; auf einer
+> Kamera noch nicht bestätigt. Kopplung mit Connect Local, an die
 > Kamera gesendete Einstellungen und signierte Updates folgen (siehe
 > [Fahrplan](#fahrplan)).
 

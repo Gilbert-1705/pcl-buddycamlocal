@@ -73,22 +73,10 @@ static int isp_up(void)
 		ERR("isp: start failed");
 		return -1;
 	}
+	LOG("isp: running");
 	if (cfg.flip)
 		rk_aiq_uapi2_setMirrorFlip(st.aiq, cfg.flip & 1, (cfg.flip & 2) >> 1, 3);
 
-	/* Colour tuning for daylight: scene "normal", sub-scene "day" of the
-	 * sensor's IQ file ("gray" is the black-and-white night tuning). */
-	int ret = rk_aiq_uapi2_sysctl_switch_scene(st.aiq, "normal", "day");
-	if (ret)
-		ERR("isp: scene normal/day not set (%d)", ret);
-	else
-		LOG("isp: scene normal/day");
-
-	opMode_t wb = OP_INVAL;
-	if (rk_aiq_uapi2_getWBMode(st.aiq, &wb) == XCAM_RETURN_NO_ERROR && wb != OP_AUTO) {
-		LOG("isp: white balance was mode %d, switching to auto", (int)wb);
-		rk_aiq_uapi2_setWBMode(st.aiq, OP_AUTO);
-	}
 	return 0;
 }
 
@@ -135,6 +123,7 @@ static int vi_up(void)
 		return -1;
 	}
 	st.chn = 1;
+	LOG("vi: channel %dx%d enabled", cfg.width, cfg.height);
 	return 0;
 }
 
@@ -176,7 +165,36 @@ static int jpeg_up(void)
 		ERR("jpeg: start 0x%x", ret);
 		return -1;
 	}
+	LOG("jpeg: encoder ready");
 	return 0;
+}
+
+/* Daylight tuning, once frames flow. The IQ file's scene "normal" has the
+ * sub-scenes "day" (colour) and "gray" (black and white for the IR night
+ * mode). Run in a thread of its own, after the pump has started: a vendor
+ * call that waits for the image pipeline then cannot hold up the start, and
+ * the log shows where it stopped. */
+static void *tuning_thread(void *arg)
+{
+	opMode_t wb = OP_INVAL;
+	int ret;
+
+	(void)arg;
+	for (int i = 0; i < 50 && atomic_load(&frames) < 30 && !atomic_load(&pump_stop); i++)
+		usleep(100 * 1000);
+	if (atomic_load(&pump_stop))
+		return NULL;
+	LOG("isp: %llu frames so far, switching to scene normal/day", atomic_load(&frames));
+	ret = rk_aiq_uapi2_sysctl_switch_scene(st.aiq, "normal", "day");
+	if (ret)
+		ERR("isp: scene normal/day not set (%d)", ret);
+	else
+		LOG("isp: scene normal/day");
+	if (rk_aiq_uapi2_getWBMode(st.aiq, &wb) == XCAM_RETURN_NO_ERROR)
+		LOG("isp: white balance mode %d (0 = auto)", (int)wb);
+	if (wb != OP_AUTO && wb != OP_INVAL && rk_aiq_uapi2_setWBMode(st.aiq, OP_AUTO) == XCAM_RETURN_NO_ERROR)
+		LOG("isp: white balance set to auto");
+	return NULL;
 }
 
 static void *pump_loop(void *arg)
@@ -304,6 +322,13 @@ int camera_start(void)
 	pthread_attr_init(&attr);
 	pthread_attr_setstacksize(&attr, 128 * 1024);
 	pump_running = !pthread_create(&pump, &attr, pump_loop, NULL);
+	if (pump_running) {
+		pthread_t tuning;
+		if (!pthread_create(&tuning, &attr, tuning_thread, NULL))
+			pthread_detach(tuning);
+		else
+			ERR("isp: tuning thread");
+	}
 	pthread_attr_destroy(&attr);
 	if (!pump_running) {
 		ERR("camera: frame thread");

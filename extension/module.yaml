@@ -14,7 +14,7 @@ title: BuddyCam Local
 summary: Sets up Buddy3D cameras running the BuddyCam Local firmware. Fills in the camera's settings file for its SD card, checked like the firmware checks it.
 codeowner: Gilbert-1705
 kind: asset
-version: 0.1.1
+version: 0.1.2
 license: MIT
 
 ui:

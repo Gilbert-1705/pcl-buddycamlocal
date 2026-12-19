@@ -6,11 +6,12 @@ Local firmware for the Buddy3D printer camera, to be managed from
 Prusa Connect Local. The camera talks to nothing but your own network: no
 vendor app, no cloud.
 
-> **Status: early development (0.1.1, private).** The firmware serves JPEG
+> **Status: early development (0.1.2, private).** The firmware serves JPEG
 > pictures over HTTP with a password; a Connect Local page fills in its
 > settings file. 0.1.0 ran on one camera (Wi-Fi, pictures, password);
-> 0.1.1 fixes its log and colour problems and is not yet tested on a camera. Pairing with Connect Local, settings sent to the camera
-> and signed updates come in later phases (see [Roadmap](#roadmap)).
+> 0.1.1/0.1.2 fix its log and colour problems; not yet confirmed on a
+> camera. Pairing with Connect Local, settings sent to the camera and signed
+> updates come in later phases (see [Roadmap](#roadmap)).
 
 ## How it works
 

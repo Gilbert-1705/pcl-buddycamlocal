@@ -26,5 +26,5 @@ make core       # Prusa Connect Local v0.1.0-beta.3 into .core (checked by commi
 make test       # generator tests, manifest check with the SDK's parser
 make check      # type check of the page
 make release    # release/buddycamlocal/ and release/buddycamlocal-<version>.tar.gz
-prusa-connect module add github.com/gilbert-1705/pcl-buddycamlocal@0.1.1 -from release/buddycamlocal -approve
+prusa-connect module add github.com/gilbert-1705/pcl-buddycamlocal@0.1.2 -from release/buddycamlocal -approve
 ```
