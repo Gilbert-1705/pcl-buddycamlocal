@@ -1,0 +1,20 @@
+BuddyCam Local (pcl-buddycamlocal)
+Licensed under the MIT License (see LICENSE).
+
+This project builds on, but does not contain, the following works:
+
+- Luckfox Pico SDK (https://github.com/LuckfoxTECH/luckfox-pico), fetched at
+  build time into firmware/.sdk at a pinned commit, not part of this
+  repository:
+  - Rockit MPI headers, Copyright Fuzhou Rockchip Electronics Co., Ltd,
+    "GPL-2.0 WITH Linux-syscall-note OR Apache 2.0" (used under Apache-2.0).
+  - rkaiq headers, Copyright Rockchip Corporation, Apache License 2.0.
+  - Link libraries librockit and librkaiq: used only to link. camd loads the
+    camera's own copies from /oem/usr/lib at run time; firmware archives of
+    this project do not contain them.
+  - Cross toolchain arm-rockchip830-linux-uclibcgnueabihf (GCC, binutils,
+    uClibc-ng). camd links uClibc-ng (LGPL-2.1) dynamically; the C library
+    used at run time is the camera's own.
+- Board details (pin numbers, IR-cut driver registers) as published by the
+  buddy3d-local project (https://github.com/shmuelzon/buddy3d-local, MIT).
+  Facts only; no code of that project is used. See docs/hardware.md.

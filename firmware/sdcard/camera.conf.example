@@ -1,0 +1,95 @@
+# pcl-buddycamlocal settings
+#
+# Copy this file to the root of the SD card as camera.conf and fill it in.
+# camera.conf holds your Wi-Fi password and the picture password: keep the
+# card and the file to yourself, and never commit camera.conf.
+#
+# Format: KEY=VALUE, one per line, quotes optional. Lines starting with # are
+# comments. The file is read as text and never run as a script; a value that
+# is not allowed is logged (without the value) and the default stays.
+
+# ================================================================ network ====
+
+# Network name of the camera: a-z, 0-9 and -, at most 63 characters.
+#   default: buddycam
+hostname="buddycam"
+
+# Wi-Fi (2.4 GHz only).
+#   wifi_ssid: 1..32 characters
+#   wifi_psk:  passphrase of 8..63 characters (no " or \), or the 64 hex
+#              digits of the raw key
+wifi_ssid="REPLACE-network-name"
+wifi_psk="REPLACE-wifi-password"
+
+# dhcp or static. For static, give address and netmask, gateway and DNS
+# server if needed (IPv4, e.g. 192.0.2.20).
+#   default: dhcp
+ip_mode="dhcp"
+static_ip=""
+static_netmask="255.255.255.0"
+static_gateway=""
+static_dns=""
+
+# 1 removes the default route: the camera cannot reach anything outside your
+# local network. NTP must then point to a server in it (e.g. your router).
+#   default: 0
+lan_only=0
+
+# ================================================================== clock ====
+
+# NTP server, e.g. your router. Empty: no time sync (log times start at the
+# camera's clock).
+#   default: (empty)
+ntp_server=""
+
+# POSIX time zone, e.g. UTC0 or CET-1CEST,M3.5.0,M10.5.0/3 (central Europe).
+#   default: UTC0
+timezone="UTC0"
+
+# =============================================================== pictures ====
+
+# Pictures: GET http://<camera>:<still_port>/still answers one JPEG.
+# Every request needs these credentials (HTTP Basic). Without a password the
+# picture server stays off.
+#   still_user:     a-z A-Z 0-9 . _ -, at most 32 characters; default: camera
+#   still_password: 12 to 64 characters; no default
+still_user="camera"
+still_password=""
+
+# Port, 0 = picture server off.
+#   default: 80
+still_port=80
+
+# JPEG quality 1..99.
+#   default: 80
+still_quality=80
+
+# Requests within this many milliseconds share one picture, so several
+# programs asking at once cost one encode. 0..10000.
+#   default: 150
+still_min_interval_ms=150
+
+# Connections served at the same time; more get "503, try again". 1..8.
+#   default: 4
+still_max_clients=4
+
+# Picture size. The sensor has 1920x1080; smaller sizes are scaled.
+# Width a multiple of 16.
+#   default: 1920 x 1080
+width=1920
+height=1080
+
+# 0 none, 1 mirror, 2 flip, 3 rotate 180.
+#   default: 0
+flip=0
+
+# ================================================================== board ====
+
+# 1: move the IR-cut filter in front of the sensor at start (true colours).
+# Night mode follows in a later version.
+#   default: 1
+ircut=1
+
+# 1: green LED on while pictures are served.
+#   default: 1
+led=1

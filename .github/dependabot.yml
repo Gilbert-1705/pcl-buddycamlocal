@@ -1,0 +1,38 @@
+version: 2
+updates:
+  # GitHub Actions, including the security kit's central workflows, are
+  # always on. Add an entry per package ecosystem the repository really uses
+  # (pip, npm, gomod, docker, ...), each with the same cooldown; an ecosystem
+  # without a manifest only produces failing runs.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    # wait a week before proposing a freshly published version:
+    # gives the community time to spot a compromised release
+    cooldown:
+      default-days: 7
+      # my own security kit: releases are reviewed by me before they are
+      # tagged, so its pull requests come without the wait
+      exclude:
+        - "Gilbert-1705/security-kit*"
+    # init and analyze of github/codeql-action must run the same version,
+    # or CodeQL fails; update them in one pull request.
+    groups:
+      codeql-action:
+        patterns:
+          - "github/codeql-action*"
+      # both central workflows of the security kit in one pull request
+      security-kit:
+        patterns:
+          - "Gilbert-1705/security-kit*"
+
+  # Example, only if the repository has a requirements file or pyproject.toml:
+  # - package-ecosystem: pip
+  #   directory: /
+  #   schedule:
+  #     interval: weekly
+  #   open-pull-requests-limit: 5
+  #   cooldown:
+  #     default-days: 7
