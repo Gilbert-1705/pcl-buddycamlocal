@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { check, defaults, newPassword, pclUrlFrom, pictureAddress, render } from './conf.ts';
+import { check, DEFAULT_NTP, defaults, newPassword, pclUrlFrom, pictureAddress, render } from './conf.ts';
 
 const valid = () => ({
   ...defaults(),
@@ -13,6 +13,7 @@ const valid = () => ({
   wifi_ssid: 'My "Net" \\ $(reboot)',
   wifi_psk: 'pass word;rm -rf /',
   still_password: 'correct horse battery',
+  ntp_ok: true,
   pcl_url: 'https://pcl.example:8443',
   pcl_token: 'pcl_EXAMPLEnotAREALtoken_000',
   pcl_pin: '00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF',
@@ -96,4 +97,16 @@ test('Connect Local', () => {
   assert.ok(check({ ...valid(), pcl_pin: 'abcd' }).pcl_pin);
   assert.equal(pclUrlFrom('https://pcl.example:8443'), 'https://pcl.example:8443');
   assert.equal(pclUrlFrom('http://localhost:8080'), '');
+});
+
+test('the prefilled time server must be confirmed', () => {
+  const v = valid();
+  assert.equal(defaults().ntp_server, DEFAULT_NTP);
+  assert.ok(check({ ...v, ntp_ok: false }).ntp_ok);
+  assert.equal(render({ ...v, ntp_ok: false }), undefined);
+  assert.match(render(v)!, new RegExp(`^ntp_server="${DEFAULT_NTP.replace(/\./g, '\\.')}"$`, 'm'));
+  // Another server or none needs no tick; ntp_ok never reaches the file.
+  assert.deepEqual(check({ ...v, ntp_ok: false, ntp_server: 'time.example' }), {});
+  assert.deepEqual(check({ ...v, ntp_ok: false, ntp_server: '' }), {});
+  assert.doesNotMatch(render(v)!, /ntp_ok/);
 });

@@ -22,7 +22,7 @@
   "lanOnly.label": "Nur lokales Netz",
   "lanOnly.help": "Die Kamera erreicht nichts außerhalb deines Netzes. Trag als Zeitserver einen darin ein, z. B. deinen Router.",
   "ntp.label": "Zeitserver",
-  "ntp.help": "Zum Beispiel dein Router. Leer: keine Zeitsynchronisierung.",
+  "ntp.help": "Hält die Uhr der Kamera richtig: Zeiten im Log und die Gültigkeit von Zertifikaten, wenn sie Connect Local über pcl-ca.pem vertraut. Dein Router, falls er Zeit anbietet, oder ein öffentlicher Server.",
   "timezone.label": "Zeitzone",
   "timezone.help": "Für die Uhrzeiten in den Logs der Kamera.",
   "timezone.other": "Andere (unten eintragen)",
@@ -141,5 +141,9 @@
   "pcl.pin.note": "Vergleiche ihn mit dem Zertifikat, das dein Browser für diese Seite zeigt. Nach einem neuen Zertifikat meldet sich die Kamera nicht mehr, bis der neue Fingerabdruck auf der Karte ist; ihr Log nennt den, den sie gesehen hat.",
   "error.pclUrl": "https:// mit Hostname oder Adresse und optional Port, sonst nichts.",
   "error.pclToken": "Ein Token von Connect Local beginnt mit pcl_.",
-  "error.pclPin": "64 Hexadezimalziffern (Doppelpunkte dürfen bleiben)."
+  "error.pclPin": "64 Hexadezimalziffern (Doppelpunkte dürfen bleiben).",
+  "ntpOk.label": "Diesen Zeitserver verwenden",
+  "ntpOk.help": "Vorbelegt mit {server}, einem öffentlichen Pool. Die Kamera muss ihn erreichen dürfen (UDP 123 ins Internet). Anhaken, um ihn zu behalten, oder oben einen eigenen eintragen.",
+  "ntp.none": "Ohne Zeitserver beginnt die Uhr der Kamera bei 1970: Zeiten im Log sind unbrauchbar, und ein CA-Zertifikat (pcl-ca.pem) wird als noch nicht gültig abgelehnt.",
+  "error.ntpConfirm": "„Diesen Zeitserver verwenden“ anhaken oder einen anderen eintragen, dann wird die Datei erstellt."
 }

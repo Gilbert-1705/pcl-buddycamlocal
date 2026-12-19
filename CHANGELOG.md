@@ -5,6 +5,9 @@ All notable changes to this project are documented here. Versions follow
 
 ## [Unreleased]
 
+### Changed
+- Camera setup prefills the time server with `pool.ntp.org`. The file is only made once the box "Use this time server" is ticked or another server is entered; without one, a note says what goes wrong (log times, CA certificate dates).
+
 ## [0.2.0] - not released
 
 ### Added

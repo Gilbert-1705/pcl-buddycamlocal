@@ -21,6 +21,7 @@
   import {
     check,
     defaults,
+    DEFAULT_NTP,
     newPassword,
     pclUrlFrom,
     pictureAddress,
@@ -187,6 +188,20 @@
         </div>
       {/snippet}
     </SettingsRow>
+
+    {#if s.ntp_server === DEFAULT_NTP}
+      <SettingsRow id="ntp_ok" label={t('ntpOk.label')} description={t('ntpOk.help', { server: DEFAULT_NTP })} layout="switch">
+        {#snippet control()}
+          <Checkbox aria-labelledby="ntp_ok-label" aria-invalid={!!problems.ntp_ok} bind:checked={s.ntp_ok} />
+        {/snippet}
+      </SettingsRow>
+      {#if problems.ntp_ok}
+        <!-- Always shown: the box is a step to take, not a mistake. -->
+        <p id="ntp_ok-error" class="-mt-3 text-caption text-muted-foreground">{t(problems.ntp_ok)}</p>
+      {/if}
+    {:else if !s.ntp_server}
+      <p class="-mt-3 text-caption text-muted-foreground">{t('ntp.none')}</p>
+    {/if}
 
     <SettingsRow id="timezone" label={t('timezone.label')} description={t('timezone.help')}>
       {#snippet control()}

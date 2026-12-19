@@ -16,6 +16,8 @@ export interface CameraSettings {
   static_dns: string;
   lan_only: boolean;
   ntp_server: string;
+  /** The default time server was seen and accepted (not written to the file). */
+  ntp_ok: boolean;
   timezone: string;
   still_user: string;
   still_password: string;
@@ -34,6 +36,9 @@ export interface CameraSettings {
   pcl_pin: string;
 }
 
+/** Prefilled time server: public, reachable wherever the camera may go to the internet. */
+export const DEFAULT_NTP = 'pool.ntp.org';
+
 export const defaults = (): CameraSettings => ({
   hostname: 'buddycam',
   wifi_ssid: '',
@@ -44,7 +49,8 @@ export const defaults = (): CameraSettings => ({
   static_gateway: '',
   static_dns: '',
   lan_only: false,
-  ntp_server: '',
+  ntp_server: DEFAULT_NTP,
+  ntp_ok: false,
   timezone: 'UTC0',
   still_user: 'camera',
   still_password: '',
@@ -125,6 +131,8 @@ export const check = (s: CameraSettings): Problems => {
   }
 
   if (s.ntp_server && !isServerName(s.ntp_server)) p.ntp_server = 'error.server';
+  // The prefilled server only counts once someone has looked at it.
+  else if (s.ntp_server === DEFAULT_NTP && !s.ntp_ok) p.ntp_ok = 'error.ntpConfirm';
   if (!isTimezone(s.timezone)) p.timezone = 'error.timezone';
 
   if (!/^[A-Za-z0-9._-]{1,32}$/.test(s.still_user)) p.still_user = 'error.user';

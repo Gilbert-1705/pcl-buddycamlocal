@@ -22,7 +22,7 @@
   "lanOnly.label": "Local network only",
   "lanOnly.help": "The camera cannot reach anything outside your network. Point the time server to one inside it, for example your router.",
   "ntp.label": "Time server",
-  "ntp.help": "For example your router. Empty: no time sync.",
+  "ntp.help": "Keeps the camera's clock right: log times, and certificate dates when it trusts Connect Local through pcl-ca.pem. Your router, if it serves time, or a public server.",
   "timezone.label": "Time zone",
   "timezone.help": "Used for the times in the camera's logs.",
   "timezone.other": "Other (type it below)",
@@ -141,5 +141,9 @@
   "pcl.pin.note": "Compare it with the certificate your browser shows for this page. After a new certificate, the camera stops reporting until the new fingerprint is on the card; its log names the one it saw.",
   "error.pclUrl": "https:// with a host name or address and an optional port, nothing else.",
   "error.pclToken": "A Connect Local token starts with pcl_.",
-  "error.pclPin": "64 hexadecimal digits (colons may stay)."
+  "error.pclPin": "64 hexadecimal digits (colons may stay).",
+  "ntpOk.label": "Use this time server",
+  "ntpOk.help": "Prefilled with {server}, a public pool. The camera must be allowed to reach it (UDP 123 to the internet). Tick to keep it, or enter your own server above.",
+  "ntp.none": "Without a time server the camera's clock starts at 1970: log times are useless and a CA certificate (pcl-ca.pem) is refused as not yet valid.",
+  "error.ntpConfirm": "Tick \"Use this time server\" or enter another one, then the file is made."
 }
