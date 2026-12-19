@@ -70,13 +70,14 @@ int main(int argc, char **argv)
 			return 2;
 		}
 	}
-	if (conf && config_load(&cfg, conf))
+	int refused = conf ? config_load(&cfg, conf) : 0;
+	if (refused < 0)
 		return 1;
 	problem = config_check(&cfg);
 	if (check_only) {
 		if (problem)
 			ERR("%s", problem);
-		return problem ? 1 : 0;
+		return problem || refused ? 1 : 0;
 	}
 
 	LOG("pcl-buddycamlocal %s starting", BCL_VERSION);

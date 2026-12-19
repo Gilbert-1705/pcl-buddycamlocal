@@ -1,0 +1,79 @@
+// Tests of the camera.conf generator: node --experimental-strip-types --test
+// With CONF_OUT=<file>, also writes a valid file for the firmware's parser
+// test (firmware/tests/check_conf).
+import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+import { check, defaults, newPassword, pictureAddress, render } from './conf.ts';
+
+const valid = () => ({
+  ...defaults(),
+  hostname: 'cam-1',
+  wifi_ssid: 'My "Net" \\ $(reboot)',
+  wifi_psk: 'pass word;rm -rf /',
+  still_password: 'correct horse battery',
+});
+
+test('defaults need a network and a password', () => {
+  const p = check(defaults());
+  assert.ok(p.wifi_ssid && p.wifi_psk && p.still_password);
+  assert.equal(render(defaults()), undefined);
+});
+
+test('a valid setup renders every key once', () => {
+  const file = render(valid());
+  assert.ok(file);
+  const keys = file.split('\n').filter((l) => l && !l.startsWith('#')).map((l) => l.split('=')[0]);
+  assert.equal(new Set(keys).size, keys.length);
+  assert.ok(keys.includes('still_password') && !keys.includes('static_ip'));
+  assert.match(file, /^wifi_ssid="My "Net" \\ \$\(reboot\)"$/m);
+  if (process.env.CONF_OUT) writeFileSync(process.env.CONF_OUT, file);
+});
+
+test('static address', () => {
+  const s = { ...valid(), ip_mode: 'static' as const, static_ip: '192.0.2.20', static_gateway: '' };
+  assert.deepEqual(check(s), {});
+  assert.match(render(s)!, /^static_ip="192.0.2.20"$/m);
+  assert.ok(check({ ...s, static_ip: '192.0.2.300' }).static_ip);
+  assert.ok(check({ ...s, static_ip: '192.0.2' }).static_ip);
+  assert.ok(check({ ...s, static_dns: 'x' }).static_dns);
+});
+
+test('refusals mirror the firmware', () => {
+  const v = valid();
+  assert.ok(check({ ...v, hostname: 'Camera One' }).hostname);
+  assert.ok(check({ ...v, hostname: '-cam' }).hostname);
+  assert.ok(check({ ...v, wifi_ssid: 'x'.repeat(33) }).wifi_ssid);
+  assert.ok(check({ ...v, wifi_ssid: 'ä'.repeat(17) }).wifi_ssid); // 34 bytes
+  assert.ok(check({ ...v, wifi_ssid: 'a\nb' }).wifi_ssid);
+  assert.ok(check({ ...v, wifi_psk: 'short' }).wifi_psk);
+  assert.ok(check({ ...v, wifi_psk: 'has "quote" inside' }).wifi_psk);
+  assert.deepEqual(check({ ...v, wifi_psk: 'a'.repeat(64) }), {}); // raw key
+  assert.ok(check({ ...v, wifi_psk: 'g'.repeat(64) }).wifi_psk);
+  assert.ok(check({ ...v, ntp_server: 'x;reboot' }).ntp_server);
+  assert.ok(check({ ...v, timezone: 'UTC0;reboot' }).timezone);
+  assert.ok(check({ ...v, still_user: 'a:b' }).still_user);
+  assert.ok(check({ ...v, still_password: 'x'.repeat(11) }).still_password);
+  assert.ok(check({ ...v, still_password: 'x'.repeat(65) }).still_password);
+  assert.ok(check({ ...v, still_password: 'tab\there-long-enough' }).still_password);
+  assert.ok(check({ ...v, still_quality: 100 }).still_quality);
+  assert.ok(check({ ...v, still_port: Number.NaN }).still_port);
+  assert.ok(check({ ...v, width: 1000, height: 1080 }).width);
+});
+
+test('picture address encodes the credentials', () => {
+  const s = { ...valid(), still_password: 'p@ss:word/with?chars' };
+  // A made-up test password at a documentation address (RFC 5737), not a secret.
+  // nosemgrep: generic.secrets.security.detected-username-and-password-in-uri.detected-username-and-password-in-uri
+  assert.equal(pictureAddress(s, '192.0.2.20'), 'http://camera:p%40ss%3Aword%2Fwith%3Fchars@192.0.2.20/still');
+  assert.equal(pictureAddress({ ...s, still_port: 8080 }, 'cam').includes('@cam:8080/still'), true);
+});
+
+test('new passwords are long, valid and differ', () => {
+  const a = newPassword();
+  const b = newPassword();
+  assert.equal(a.length, 24);
+  assert.notEqual(a, b);
+  assert.deepEqual(check({ ...valid(), still_password: a }), {});
+});

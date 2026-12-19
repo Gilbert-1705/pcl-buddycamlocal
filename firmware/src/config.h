@@ -37,7 +37,8 @@ void config_defaults(struct config *c);
 int config_line(struct config *c, char *line, const char **why);
 
 /* Read a whole file. Invalid lines are logged (key only, never the value) and
- * skipped. Returns -1 if the file cannot be opened. */
+ * skipped. Returns the number of skipped lines, or -1 if the file cannot be
+ * opened. */
 int config_load(struct config *c, const char *path);
 
 /* Problems that keep the daemon from serving pictures safely; NULL if none. */

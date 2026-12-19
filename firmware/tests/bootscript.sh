@@ -36,5 +36,16 @@ check "server name injection" not is_server_name 'x;reboot'
 check "timezone ok" is_timezone "$(setting timezone)"
 check "timezone injection" not is_timezone 'UTC0;reboot'
 
+# A file from the Connect Local page (CI passes one): the boot script must
+# read the same values the page wrote.
+if [ $# -ge 1 ]; then
+    CONF=$1
+    check "generated: host name" is_hostname "$(setting hostname)"
+    check "generated: time zone" is_timezone "$(setting timezone)"
+    check "generated: Wi-Fi name read back" [ -n "$(setting wifi_ssid)" ]
+    psk=$(setting wifi_psk)
+    check "generated: passphrase length" [ ${#psk} -ge 8 ]
+fi
+
 echo "$fails failed"
 [ $fails -eq 0 ]

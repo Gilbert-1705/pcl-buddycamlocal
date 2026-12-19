@@ -1,0 +1,26 @@
+# BuddyCam Local for Prusa Connect Local: the browser half.
+#
+# Version 0.1.0 is one page and no process: a settings tab that fills in
+# camera.conf for the SD card of a Buddy3D camera running the
+# pcl-buddycamlocal firmware (firmware/ in this repository). Everything typed
+# there stays in the browser; the module has no routes, stores nothing and
+# reaches nothing outside Prusa Connect Local.
+#
+# Pairing, settings sent to the camera and pictures in Connect Local come with
+# a process in a later version.
+
+name: buddycamlocal
+title: BuddyCam Local
+summary: Sets up Buddy3D cameras running the BuddyCam Local firmware. Fills in the camera's settings file for its SD card, checked like the firmware checks it.
+codeowner: Gilbert-1705
+kind: asset
+version: 0.1.0
+license: MIT
+
+ui:
+  entry: ui/index.js
+  library: ">=0.1.0 <1.0.0"
+  contributes:
+    settings:
+      - id: setup
+        title: Camera setup

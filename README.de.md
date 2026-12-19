@@ -6,10 +6,12 @@ Lokale Firmware für die Buddy3D-Druckerkamera, verwaltet aus
 Prusa Connect Local. Die Kamera spricht nur mit deinem eigenen Netz: keine
 Hersteller-App, keine Cloud.
 
-> **Stand: frühe Entwicklung (0.1.0, privat).** Phase 1 liefert JPEG-Bilder
-> über HTTP mit Passwort. Sie baut und die Host-Tests laufen durch; **auf
-> einer Kamera lief sie noch nicht**. Kopplung mit Connect Local,
-> Einstellungen und signierte Updates folgen (siehe [Fahrplan](#fahrplan)).
+> **Stand: frühe Entwicklung (0.1.0, privat).** Die Firmware liefert
+> JPEG-Bilder über HTTP mit Passwort; eine Seite in Connect Local füllt ihre
+> Einstellungsdatei aus. Beides baut und die Tests laufen durch; **auf einer
+> Kamera lief die Firmware noch nicht**. Kopplung mit Connect Local, an die
+> Kamera gesendete Einstellungen und signierte Updates folgen (siehe
+> [Fahrplan](#fahrplan)).
 
 ## So funktioniert es
 
@@ -39,14 +41,25 @@ Connect-Local-Erweiterungen Zeitraffer und Bed Guard:
 camera_url = http://camera:<still_password>@<kamera>/still
 ```
 
+## Seite in Connect Local
+
+Die Erweiterung in [`extension/`](extension/README.md) ergänzt Prusa Connect
+Local um **Einstellungen → Erweiterungen → BuddyCam Local → Kamera
+einrichten**. Sie füllt `camera.conf` mit denselben Prüfungen aus, die die
+Firmware anwendet, erzeugt ein zufälliges Bild-Passwort, bietet die Datei zum
+Herunterladen an und zeigt die Bildadresse für Zeitraffer und Bed Guard. Sie
+läuft ganz im Browser: kein Prozess, keine Rechte, nichts wird gesendet oder
+gespeichert.
+
 ## Installation
 
 1. microSD-Karte mit FAT32 formatieren.
 2. Bauen (unten) und den Inhalt von `firmware/out/sdcard/` in das
    Hauptverzeichnis der Karte kopieren.
-3. `camera.conf.example` auf der Karte nach `camera.conf` kopieren und
-   mindestens `wifi_ssid`, `wifi_psk` und `still_password` eintragen. Jede
-   Einstellung ist in der Datei beschrieben.
+3. `camera.conf` auf der Seite in Connect Local erzeugen und ins
+   Hauptverzeichnis der Karte speichern, oder `camera.conf.example` nach
+   `camera.conf` kopieren und mindestens `wifi_ssid`, `wifi_psk` und
+   `still_password` eintragen. Jede Einstellung ist in der Datei beschrieben.
 4. Karte in die Kamera stecken und neu starten.
 
 Logs liegen auf der Karte in `buddycam/logs/` (`boot.log`, `camd.log`).
@@ -82,8 +95,8 @@ nutzt `camd` die Rockchip-Bibliotheken der Kamera selbst.
 ## Fahrplan
 
 1. **Bilder über HTTP mit Passwort** (diese Version).
-2. Kopplung mit Connect Local (Code im Kamerabild), Status und Einstellungen
-   aus Connect Local; eine Connect-Local-Erweiterung in `extension/`.
+2. Seite zum Einrichten in Connect Local (diese Version). Danach: Kopplung
+   (Code im Kamerabild), Status und Einstellungen aus Connect Local.
 3. Vorschau in Connect Local, Nachtmodus.
 4. Signierte Updates mit Rückfall auf die vorige Version.
 5. RTSP-Video.

@@ -17,6 +17,13 @@ All notable changes to this project are documented here. Versions follow
   as a shell script.
 - IR-cut filter moved in front of the sensor at start, IR LEDs off, status
   LED while pictures are served.
+- Connect Local extension `buddycamlocal` (page only, kind asset): a
+  "Camera setup" tab that fills in camera.conf with the firmware's checks,
+  makes a random picture password, offers the file for download and shows the
+  picture address for Timelapse and Bed Guard. Nothing is sent or stored.
+  English and German.
+- CI feeds a generated camera.conf to camd's parser and the boot script's
+  checks; the manifest is read with the Connect Local SDK's parser.
 - Host tests (settings, HTTP parsing, authentication, picture sharing, HTTP
   server end to end, boot script checks) and CI build with the pinned
   Luckfox Pico SDK subset.

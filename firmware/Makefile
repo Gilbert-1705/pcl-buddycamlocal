@@ -35,7 +35,7 @@ SRCS     := src/main.c src/config.c src/http.c src/picture.c src/camera.c src/se
 HDRS     := $(wildcard src/*.h)
 CAMD     := $(BUILD)/camd
 
-.PHONY: all camd test sdcard clean print-sdk-commit
+.PHONY: all camd test sdcard clean print-sdk-commit check-conf
 
 all: camd
 camd: $(CAMD)
@@ -71,6 +71,12 @@ sdcard: $(CAMD)
 	cp $(CAMD) $(OUT)/buddycam/bin/camd
 	echo "$(VERSION)" > $(OUT)/buddycam/VERSION
 	cd $(OUT) && find . -type f ! -name SHA256SUMS | sort | xargs sha256sum > SHA256SUMS
+
+# check-conf FILE=camera.conf: camd's parser on a settings file
+check-conf:
+	@mkdir -p $(BUILD)
+	$(CC) -O1 -std=gnu11 $(WARN) -Isrc -o $(BUILD)/check_conf tests/check_conf.c src/config.c
+	$(BUILD)/check_conf $(FILE)
 
 print-sdk-commit:
 	@echo $(SDK_COMMIT)

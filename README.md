@@ -6,10 +6,11 @@ Local firmware for the Buddy3D printer camera, to be managed from
 Prusa Connect Local. The camera talks to nothing but your own network: no
 vendor app, no cloud.
 
-> **Status: early development (0.1.0, private).** Phase 1 serves JPEG
-> pictures over HTTP with a password. It builds and its host tests pass; it
-> has **not yet run on a camera**. Pairing with Connect Local, settings and
-> signed updates come in later phases (see [Roadmap](#roadmap)).
+> **Status: early development (0.1.0, private).** The firmware serves JPEG
+> pictures over HTTP with a password; a Connect Local page fills in its
+> settings file. Both build and their tests pass; the firmware has **not yet
+> run on a camera**. Pairing with Connect Local, settings sent to the camera
+> and signed updates come in later phases (see [Roadmap](#roadmap)).
 
 ## How it works
 
@@ -39,12 +40,22 @@ Connect Local extensions Timelapse and Bed Guard:
 camera_url = http://camera:<still_password>@<camera>/still
 ```
 
+## Connect Local page
+
+The extension in [`extension/`](extension/README.md) adds **Settings →
+Extensions → BuddyCam Local → Camera setup** to Prusa Connect Local. It fills
+in `camera.conf` with the same checks the firmware applies, makes a random
+picture password, offers the file for download and shows the picture address
+for Timelapse and Bed Guard. It runs entirely in the browser: no process, no
+permissions, nothing sent or stored.
+
 ## Install
 
 1. Format a microSD card as FAT32.
 2. Build (below) and copy the contents of `firmware/out/sdcard/` to the root
    of the card.
-3. Copy `camera.conf.example` on the card to `camera.conf` and fill in at
+3. Make `camera.conf` on the Connect Local page and save it to the root of
+   the card, or copy `camera.conf.example` to `camera.conf` and fill in at
    least `wifi_ssid`, `wifi_psk` and `still_password`. Every setting is
    described in that file.
 4. Put the card into the camera and restart it.
@@ -81,8 +92,8 @@ pinned commit into `firmware/.sdk/` (not part of this repository). At run time
 ## Roadmap
 
 1. **Pictures over HTTP with a password** (this version).
-2. Pairing with Connect Local (code shown in the picture), status and
-   settings from Connect Local; a Connect Local extension in `extension/`.
+2. Camera setup page in Connect Local (this version). Next: pairing (code
+   shown in the picture), status and settings sent from Connect Local.
 3. Preview in Connect Local, night mode.
 4. Signed updates with fallback to the previous version.
 5. RTSP video.

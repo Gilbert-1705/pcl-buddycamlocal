@@ -242,7 +242,7 @@ static void test_long_line(void)
 	fputs("still_quality=33\nstill_port=81\n", f);
 	fclose(f);
 	config_defaults(&c);
-	CHECK(config_load(&c, path) == 0);
+	CHECK(config_load(&c, path) == 1);
 	CHECK(c.still_quality == 55 && c.still_port == 81 && !c.still_password[0]);
 	unlink(path);
 }

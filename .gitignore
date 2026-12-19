@@ -73,3 +73,7 @@ firmware/out/
 camera.conf
 # SSH keys from tests on a camera
 authorized_keys
+# extension: Prusa Connect Local source tree, build and release output
+extension/.core
+extension/ui/dist/
+extension/release/

@@ -164,7 +164,7 @@ int config_line(struct config *c, char *line, const char **why)
 int config_load(struct config *c, const char *path)
 {
 	char line[512];
-	int lineno = 0;
+	int lineno = 0, refused = 0;
 	FILE *f = fopen(path, "r");
 
 	if (!f) {
@@ -183,15 +183,18 @@ int config_load(struct config *c, const char *path)
 			while ((ch = fgetc(f)) != EOF && ch != '\n')
 				;
 			ERR("config: line %d is too long, ignored", lineno);
+			refused++;
 			continue;
 		}
 		/* remember the key for the message; the value may be a secret */
 		snprintf(key, sizeof(key), "%.*s", (int)(len < sizeof(key) - 1 ? len : sizeof(key) - 1), line);
-		if (config_line(c, line, &why) < 0)
+		if (config_line(c, line, &why) < 0) {
 			ERR("config: line %d (%s): %s, ignored", lineno, trim(key), why);
+			refused++;
+		}
 	}
 	fclose(f);
-	return 0;
+	return refused;
 }
 
 const char *config_check(const struct config *c)
