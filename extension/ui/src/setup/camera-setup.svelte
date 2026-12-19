@@ -341,26 +341,61 @@
       {/snippet}
     </SettingsRow>
     {#if reports}
-      {#each [['pcl_url', 'pcl.url', 'url'], ['pcl_pin', 'pcl.pin', 'text']] as const as [key, name, mode] (key)}
-        <SettingsRow id={key} label={t(`${name}.label`)} description={t(`${name}.help`)}>
+      <SettingsRow id="pcl_url" label={t('pcl.url.label')} description={t('pcl.url.help')}>
+        {#snippet control()}
+          <div class="flex flex-col gap-1">
+            <Input
+              aria-labelledby="pcl_url-label"
+              aria-invalid={!!err('pcl_url')}
+              autocomplete="off"
+              spellcheck="false"
+              inputmode="url"
+              value={s.pcl_url}
+              oninput={(e) => set('pcl_url', text(e).trim())}
+            />
+            {@render problem('pcl_url')}
+          </div>
+        {/snippet}
+      </SettingsRow>
+      <SettingsRow id="pcl_trust" label={t('pcl.trust.label')} description={t('pcl.trust.help')}>
+        {#snippet control()}
+          <select
+            class={select}
+            aria-labelledby="pcl_trust-label"
+            value={s.pcl_trust}
+            onchange={(e) => (s.pcl_trust = text(e) === 'ca' ? 'ca' : 'pin')}
+          >
+            <option value="pin">{t('pcl.trust.pin')}</option>
+            <option value="ca">{t('pcl.trust.ca')}</option>
+          </select>
+        {/snippet}
+      </SettingsRow>
+      {#if s.pcl_trust === 'pin'}
+        <SettingsRow id="pcl_pin" label={t('pcl.pin.label')} description={t('pcl.pin.help')}>
           {#snippet control()}
             <div class="flex flex-col gap-1">
               <Input
-                aria-labelledby={`${key}-label`}
-                aria-invalid={!!err(key)}
+                aria-labelledby="pcl_pin-label"
+                aria-invalid={!!err('pcl_pin')}
                 autocomplete="off"
                 spellcheck="false"
-                inputmode={mode}
-                value={s[key]}
-                oninput={(e) => set(key, text(e).trim())}
+                value={s.pcl_pin}
+                oninput={(e) => set('pcl_pin', text(e).trim())}
               />
-              {@render problem(key)}
+              {#if err('pcl_pin')}
+                {@render problem('pcl_pin')}
+              {:else if problems.pcl_pin}
+                <!-- Shown before any typing: the file waits for it. -->
+                <span class="text-caption text-muted-foreground">{t(problems.pcl_pin)}</span>
+              {/if}
             </div>
           {/snippet}
         </SettingsRow>
-      {/each}
-      <CopyField label={t('pcl.pin.command')} value={pinCommand} />
-      <p class="text-caption text-muted-foreground">{t('pcl.pin.note')}</p>
+        <CopyField label={t('pcl.pin.command')} value={pinCommand} />
+        <p class="text-caption text-muted-foreground">{t('pcl.pin.note')}</p>
+      {:else}
+        <p class="text-caption text-muted-foreground">{t('pcl.trust.caNote')}</p>
+      {/if}
     {/if}
 
     <h3 class="border-t border-border pt-4 text-body font-semibold">{t('section.result')}</h3>

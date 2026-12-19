@@ -33,6 +33,9 @@ export interface CameraSettings {
   /** Connect Local; an empty pcl_url keeps the camera from calling out. */
   pcl_url: string;
   pcl_pin: string;
+  /** How the camera trusts Connect Local: the pinned fingerprint, or a CA
+   * certificate the person puts on the card as buddycam/pcl-ca.pem. */
+  pcl_trust: 'pin' | 'ca';
 }
 
 /** Prefilled time server: public, reachable wherever the camera may go to the internet. */
@@ -64,6 +67,7 @@ export const defaults = (): CameraSettings => ({
   led: true,
   pcl_url: '',
   pcl_pin: '',
+  pcl_trust: 'pin',
 });
 
 /** The picture sizes offered; the sensor has 1920x1080. */
@@ -146,7 +150,12 @@ export const check = (s: CameraSettings): Problems => {
 
   if (s.pcl_url) {
     if (s.pcl_url.length > 127 || !isPclUrl(s.pcl_url)) p.pcl_url = 'error.pclUrl';
-    if (s.pcl_pin && !/^[0-9a-f]{64}$/.test(normalPin(s.pcl_pin))) p.pcl_pin = 'error.pclPin';
+    // Without a fingerprint or a CA file the camera trusts no server and
+    // never reports: no file that cannot work.
+    if (s.pcl_trust === 'pin') {
+      if (!s.pcl_pin) p.pcl_pin = 'error.pclPinMissing';
+      else if (!/^[0-9a-f]{64}$/.test(normalPin(s.pcl_pin))) p.pcl_pin = 'error.pclPin';
+    }
   }
 
   return p;
@@ -217,7 +226,8 @@ export const render = (s: CameraSettings): string | undefined => {
       '# Connect Local: the camera reports here (docs/device-api.md).',
       `pcl_url=${q(s.pcl_url)}`,
     );
-    if (s.pcl_pin) lines.push(`pcl_pin=${q(normalPin(s.pcl_pin))}`);
+    if (s.pcl_trust === 'pin') lines.push(`pcl_pin=${q(normalPin(s.pcl_pin))}`);
+    else lines.push('# Trust: the CA certificate on this card, buddycam/pcl-ca.pem.');
     lines.push('');
   }
   // CRLF is fine for the firmware; LF keeps the file plain.

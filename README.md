@@ -6,13 +6,11 @@ Local firmware for the Buddy3D printer camera, to be managed from
 Prusa Connect Local. The camera talks to nothing but your own network: no
 vendor app, no cloud.
 
-> **Status: early development (0.2.1, private).** The firmware serves JPEG
+> **Status: early development (0.2.2, private).** The firmware serves JPEG
 > pictures over HTTP with a password and reports to Connect Local: pairing
 > with a code in the picture, status, settings, logs and restart from a
-> Cameras tab. 0.2.0 ran all of this on a camera; 0.2.1 drops the API token,
-> adds an assistant for adding a camera and fixes what that test showed,
-> tested end to end on one machine, **not yet on a camera**. Signed updates
-> come later (see [Roadmap](#roadmap)).
+> Cameras tab, without an API token. All of this has run on a camera (0.2.0
+> and 0.2.1). Signed updates come later (see [Roadmap](#roadmap)).
 
 ## How it works
 
@@ -51,7 +49,7 @@ picture password, offers the file for download and shows the picture address
 for Timelapse and Bed Guard. That page runs entirely in the browser: nothing
 typed there is sent or stored.
 
-With `pcl_url` and `pcl_pin` in `camera.conf` (firmware 0.2.1) the camera
+With `pcl_url` and `pcl_pin` (or a CA file) in `camera.conf` (firmware 0.2.1) the camera
 reports to Connect Local every 10 seconds over verified TLS; no API token is
 needed. The **Cameras** tab lists it, and its assistant ("Add a camera")
 walks through settings file, network, start, picture and code: you pair the

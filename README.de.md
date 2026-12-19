@@ -6,14 +6,12 @@ Lokale Firmware für die Buddy3D-Druckerkamera, verwaltet aus
 Prusa Connect Local. Die Kamera spricht nur mit deinem eigenen Netz: keine
 Hersteller-App, keine Cloud.
 
-> **Stand: frühe Entwicklung (0.2.1, privat).** Die Firmware liefert
+> **Stand: frühe Entwicklung (0.2.2, privat).** Die Firmware liefert
 > JPEG-Bilder über HTTP mit Passwort und meldet sich bei Connect Local:
 > Kopplung mit einem Code im Bild, Status, Einstellungen, Logs und Neustart
-> aus dem Tab „Cameras“. 0.2.0 lief damit auf einer Kamera; 0.2.1 verzichtet
-> auf das API-Token, bringt einen Assistenten zum Hinzufügen einer Kamera
-> und behebt, was dieser Test gezeigt hat; Ende zu Ende auf einem Rechner
-> getestet, **noch nicht auf einer Kamera**. Signierte Updates folgen
-> (siehe [Fahrplan](#fahrplan)).
+> aus dem Tab „Cameras“, ohne API-Token. Das alles lief schon auf einer
+> Kamera (0.2.0 und 0.2.1). Signierte Updates folgen (siehe
+> [Fahrplan](#fahrplan)).
 
 ## So funktioniert es
 
@@ -53,7 +51,7 @@ Herunterladen an und zeigt die Bildadresse für Zeitraffer und Bed Guard. Diese
 Seite läuft ganz im Browser: nichts, was dort eingetippt wird, wird gesendet
 oder gespeichert.
 
-Mit `pcl_url` und `pcl_pin` in `camera.conf` (Firmware 0.2.1) meldet sich die
+Mit `pcl_url` und `pcl_pin` (oder einer CA-Datei) in `camera.conf` (Firmware 0.2.1) meldet sich die
 Kamera alle 10 Sekunden über geprüftes TLS bei Connect Local; ein API-Token
 ist nicht nötig. Der Tab **Cameras** listet sie, sein Assistent („Kamera
 hinzufügen“) führt durch Einstellungsdatei, Netzwerk, Start, Bild und Code:

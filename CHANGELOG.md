@@ -5,6 +5,17 @@ All notable changes to this project are documented here. Versions follow
 
 ## [Unreleased]
 
+## [0.2.2] - not released
+
+### Fixed
+- Camera setup made a camera.conf without `pcl_pin`, and without a CA file
+  on the card such a camera trusted no server and never reported (found on
+  my camera). The page now asks how the camera trusts the server:
+  certificate fingerprint (default, then required) or CA certificate on the
+  card (`buddycam/pcl-ca.pem`, with a note on host name and time server).
+- camd says plainly in its log when it has neither `pcl_pin` nor
+  `pcl-ca.pem`, instead of a TLS error on every try.
+
 ## [0.2.1] - not released
 
 ### Changed

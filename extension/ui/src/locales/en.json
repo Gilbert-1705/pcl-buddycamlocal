@@ -134,7 +134,7 @@
   "pcl.url.label": "Server address",
   "pcl.url.help": "https:// and the address the camera reaches this server at, with the port. No path.",
   "pcl.pin.label": "Certificate fingerprint (SHA-256)",
-  "pcl.pin.help": "The SHA-256 of this server's certificate, with or without colons. Empty: put the CA certificate on the card as buddycam/pcl-ca.pem.",
+  "pcl.pin.help": "The SHA-256 of this server's certificate, with or without colons. Run the command below on a computer that reaches the server.",
   "pcl.pin.command": "Read the fingerprint (on a computer that reaches the server)",
   "pcl.pin.note": "Compare it with the certificate your browser shows for this page. After a new certificate, the camera stops reporting until the new fingerprint is on the card; its log names the one it saw.",
   "error.pclUrl": "https:// with a host name or address and an optional port, nothing else.",
@@ -174,5 +174,11 @@
   "wizard.done": "{name} is paired.",
   "wizard.done.next": "Its status appears within 10 seconds. Give it a name below; the picture settings, logs and restart are on its card.",
   "status.asking": "Waiting to be paired, last asked {at}",
-  "error.camera/TOO_MANY_UNPAIRED": "Too many cameras are asking to be paired. Pair or forget one, or wait ten minutes."
+  "error.camera/TOO_MANY_UNPAIRED": "Too many cameras are asking to be paired. Pair or forget one, or wait ten minutes.",
+  "pcl.trust.label": "Trust this server by",
+  "pcl.trust.help": "The camera sends nothing to a server it cannot check.",
+  "pcl.trust.pin": "Certificate fingerprint",
+  "pcl.trust.ca": "CA certificate on the card",
+  "error.pclPinMissing": "Needed: without it the camera trusts no server and never reports. Paste the result of the command below.",
+  "pcl.trust.caNote": "Put your CA certificate (PEM) on the card as buddycam/pcl-ca.pem. The camera then checks the chain and the host name, and needs a time server for the certificate dates. Use the server's host name in the address above, the one its certificate is made for."
 }

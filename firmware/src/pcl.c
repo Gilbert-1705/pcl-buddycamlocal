@@ -913,6 +913,15 @@ int pcl_start(void)
 		memcpy(authority, a, n);
 		authority[n] = '\0';
 	}
+	if (!cfg.pcl_pin[0]) {
+		char ca[192];
+		path(ca, sizeof(ca), "pcl-ca.pem");
+		if (access(ca, R_OK)) {
+			ERR("pcl: neither pcl_pin in camera.conf nor buddycam/pcl-ca.pem on the card: "
+			    "the camera trusts no server and does not report");
+			return -1;
+		}
+	}
 	if (load_id())
 		return -1;
 	pthread_attr_init(&attr);

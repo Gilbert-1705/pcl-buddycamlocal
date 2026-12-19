@@ -88,8 +88,13 @@ test('Connect Local', () => {
   const off = { ...valid(), pcl_url: '', pcl_pin: 'y' };
   assert.deepEqual(check(off), {});
   assert.doesNotMatch(render(off)!, /^pcl_/m);
-  // Without a pin the camera needs pcl-ca.pem on the card.
-  assert.doesNotMatch(render({ ...valid(), pcl_pin: '' })!, /^pcl_pin/m);
+  // A fingerprint is needed unless the CA file is chosen (then no pcl_pin).
+  assert.equal(check({ ...valid(), pcl_pin: '' }).pcl_pin, 'error.pclPinMissing');
+  assert.equal(render({ ...valid(), pcl_pin: '' }), undefined);
+  const ca = render({ ...valid(), pcl_pin: '', pcl_trust: 'ca' })!;
+  assert.doesNotMatch(ca, /^pcl_pin/m);
+  assert.match(ca, /pcl-ca\.pem/);
+  assert.doesNotMatch(render({ ...valid(), pcl_trust: 'ca' })!, /^pcl_pin/m);
   for (const url of ['http://pcl.example', 'https://pcl.example/api', 'https://a@pcl.example', 'https://pcl.example:70000'])
     assert.ok(check({ ...valid(), pcl_url: url }).pcl_url, url);
   // No token since 0.2.1: the camera proves itself with its paired key.

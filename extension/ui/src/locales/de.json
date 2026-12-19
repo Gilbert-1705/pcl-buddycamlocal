@@ -134,7 +134,7 @@
   "pcl.url.label": "Serveradresse",
   "pcl.url.help": "https:// und die Adresse, unter der die Kamera diesen Server erreicht, mit Port. Ohne Pfad.",
   "pcl.pin.label": "Zertifikat-Fingerabdruck (SHA-256)",
-  "pcl.pin.help": "SHA-256 des Serverzertifikats, mit oder ohne Doppelpunkte. Leer: das CA-Zertifikat als buddycam/pcl-ca.pem auf die Karte legen.",
+  "pcl.pin.help": "SHA-256 des Serverzertifikats, mit oder ohne Doppelpunkte. Den Befehl unten an einem Rechner ausführen, der den Server erreicht.",
   "pcl.pin.command": "Fingerabdruck auslesen (an einem Rechner, der den Server erreicht)",
   "pcl.pin.note": "Vergleiche ihn mit dem Zertifikat, das dein Browser für diese Seite zeigt. Nach einem neuen Zertifikat meldet sich die Kamera nicht mehr, bis der neue Fingerabdruck auf der Karte ist; ihr Log nennt den, den sie gesehen hat.",
   "error.pclUrl": "https:// mit Hostname oder Adresse und optional Port, sonst nichts.",
@@ -174,5 +174,11 @@
   "wizard.done": "{name} ist gekoppelt.",
   "wizard.done.next": "Der Status erscheint innerhalb von 10 Sekunden. Gib ihr unten einen Namen; Bildeinstellungen, Logs und Neustart findest du auf ihrer Karte.",
   "status.asking": "Wartet auf Kopplung, zuletzt gefragt {at}",
-  "error.camera/TOO_MANY_UNPAIRED": "Zu viele Kameras fragen gerade nach einer Kopplung. Koppele oder vergiss eine, oder warte zehn Minuten."
+  "error.camera/TOO_MANY_UNPAIRED": "Zu viele Kameras fragen gerade nach einer Kopplung. Koppele oder vergiss eine, oder warte zehn Minuten.",
+  "pcl.trust.label": "Diesem Server vertrauen über",
+  "pcl.trust.help": "Einem Server, den sie nicht prüfen kann, schickt die Kamera nichts.",
+  "pcl.trust.pin": "Zertifikat-Fingerabdruck",
+  "pcl.trust.ca": "CA-Zertifikat auf der Karte",
+  "error.pclPinMissing": "Nötig: Ohne ihn vertraut die Kamera keinem Server und meldet sich nie. Ergebnis des Befehls unten einfügen.",
+  "pcl.trust.caNote": "Lege dein CA-Zertifikat (PEM) als buddycam/pcl-ca.pem auf die Karte. Die Kamera prüft dann Kette und Hostnamen und braucht einen Zeitserver für die Gültigkeit. Oben den Hostnamen des Servers verwenden, auf den sein Zertifikat ausgestellt ist."
 }
