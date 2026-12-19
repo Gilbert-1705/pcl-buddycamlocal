@@ -5,6 +5,34 @@ All notable changes to this project are documented here. Versions follow
 
 ## [Unreleased]
 
+## [0.2.0] - not released
+
+### Added
+- Extension 0.2.0: a Go process and a Cameras tab. Cameras that report to
+  Connect Local are listed with their status; a camera is paired with the
+  six-digit code in its picture; the person who paired it may change its
+  settings, restart it or unpair it; any operator may fetch its logs.
+  Device and page API in `docs/device-api.md`.
+- Camera setup fills in the Connect Local link (`pcl_url`, `pcl_token`,
+  `pcl_pin`) and shows the command to read the certificate fingerprint.
+- camd accepts `pcl_url`, `pcl_token` and `pcl_pin` (checked: https only,
+  no path; `pcl_` token; 64 hex digits).
+- Firmware 0.2.0: camd reports to Connect Local when `pcl_url` is set. TLS
+  1.2 with Mbed TLS 3.6.8, trust by pinned certificate (`pcl_pin`) or
+  `buddycam/pcl-ca.pem`, no unchecked mode. Camera id and key in
+  `buddycam/pcl-id`; pairing code drawn into the pictures while not paired;
+  status every 10 s (uptime, frame rate, free memory, Wi-Fi signal, address,
+  pictures served); settings from the page in `buddycam/remote.conf`, checked
+  by camd's parser, then a quick restart of camd; logs on request; restart
+  of camd or the camera.
+- Boot script: passes the card folder to camd (`-d`), restarts camd at once
+  after exit code 3, reboots the camera after exit code 4.
+- `tests/pcl-e2e.sh`: the client on the host against a real Connect Local
+  (pairing, status, settings, logs, restart, unpairing, wrong pin and
+  token).
+- The card package carries the licences of Mbed TLS, jsmn and this project
+  in `buddycam/licenses/`.
+
 ## [0.1.2] - not released
 
 ### Fixed

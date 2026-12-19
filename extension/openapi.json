@@ -1,0 +1,395 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "BuddyCam Local",
+    "version": "0.2.0",
+    "description": "Device and page API of BuddyCam Local. See docs/device-api.md."
+  },
+  "paths": {
+    "/device/v1/hello": {
+      "post": {
+        "operationId": "deviceHello",
+        "summary": "Camera says hello",
+        "description": "A camera announces itself after start. An unpaired camera sends its pairing code and is answered camera/PAIRING_REQUIRED; a paired one gets its name and, when its revision differs, its settings.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a camera/ code",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/device/v1/state": {
+      "post": {
+        "operationId": "deviceState",
+        "summary": "Camera reports its state",
+        "description": "Every 10 s: the camera's status. The answer may carry new settings, a log request or a restart.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a camera/ code",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/device/v1/log": {
+      "post": {
+        "operationId": "deviceLog",
+        "summary": "Camera uploads its logs",
+        "description": "The last part of boot.log and camd.log, for a log request the page made.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a camera/ code",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cameras": {
+      "get": {
+        "operationId": "listCameras",
+        "summary": "List cameras",
+        "description": "Every camera with its pairing, live status, settings and last log.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a camera/ code",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cameras/{id}": {
+      "patch": {
+        "operationId": "renameCamera",
+        "summary": "Rename a camera",
+        "description": "Sets the name shown on the page.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a camera/ code",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^cam_[0-9a-f]{12}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "forgetCamera",
+        "summary": "Forget a camera",
+        "description": "Removes a camera that is not paired.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a camera/ code",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^cam_[0-9a-f]{12}$"
+            }
+          }
+        ]
+      }
+    },
+    "/cameras/{id}/settings": {
+      "put": {
+        "operationId": "setCameraSettings",
+        "summary": "Change a camera's settings",
+        "description": "Picture size, orientation, quality, sharing interval, connections, picture user and password, IR-cut, LED. Only the person who paired the camera.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a camera/ code",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^cam_[0-9a-f]{12}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cameras/{id}/log": {
+      "post": {
+        "operationId": "askCameraLog",
+        "summary": "Ask a camera for its logs",
+        "description": "The camera uploads its logs with its next state call.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a camera/ code",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^cam_[0-9a-f]{12}$"
+            }
+          }
+        ]
+      }
+    },
+    "/cameras/{id}/restart": {
+      "post": {
+        "operationId": "restartCamera",
+        "summary": "Restart a camera",
+        "description": "Restarts the camera daemon or the whole camera with its next state call. Only the person who paired the camera.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a camera/ code",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^cam_[0-9a-f]{12}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cameras/{id}/pair": {
+      "post": {
+        "operationId": "pairCamera",
+        "summary": "Pair a camera",
+        "description": "Confirms a camera's pairing request with the code in its picture.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a camera/ code",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^cam_[0-9a-f]{12}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "unpairCamera",
+        "summary": "Unpair a camera",
+        "description": "Only the person who paired the camera.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a camera/ code",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^cam_[0-9a-f]{12}$"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

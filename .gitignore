@@ -67,6 +67,7 @@ target/
 # downloaded SDK subset and build output
 firmware/.sdk
 firmware/.sdk.tmp/
+firmware/.deps/
 firmware/build/
 firmware/out/
 # real settings with Wi-Fi and picture passwords

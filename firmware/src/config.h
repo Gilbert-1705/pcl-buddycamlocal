@@ -25,6 +25,11 @@ struct config {
 
 	int ircut;               /* 1 = put the IR-cut filter in front at start */
 	int led;                 /* 1 = green LED on while camd runs */
+
+	/* Connect Local (docs/device-api.md). Empty pcl_url: camd never calls out. */
+	char pcl_url[CFG_STR_MAX];   /* https://host[:port], no path */
+	char pcl_token[CFG_STR_MAX]; /* PCL API token, scope operate */
+	char pcl_pin[CFG_STR_MAX];   /* SHA-256 of the server certificate, 64 hex */
 };
 
 extern struct config cfg;

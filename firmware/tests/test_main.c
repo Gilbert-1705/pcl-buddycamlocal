@@ -11,6 +11,9 @@
 #include "config.h"
 #include "http.h"
 #include "picture.h"
+#include "json.h"
+#include "overlay.h"
+#include "pcl.h"
 
 const char *log_clock(void) { return "00:00:00"; }
 
@@ -56,6 +59,24 @@ static void test_config(void)
 	CHECK(line(&c, "still_port=0") == 0 && c.still_port == 0);
 	CHECK(line(&c, "unknown=1") == -1);
 	CHECK(line(&c, "no equals sign") == -1);
+
+	/* Connect Local: https only, no path or user, token pcl_ + base62, pin 64 hex. */
+	CHECK(line(&c, "pcl_url=\"https://pcl.example:8443\"") == 0 && !strcmp(c.pcl_url, "https://pcl.example:8443"));
+	CHECK(line(&c, "pcl_url=https://192.0.2.10/") == 0);
+	CHECK(line(&c, "pcl_url=https://[2001:db8::1]:8443") == 0);
+	CHECK(line(&c, "pcl_url=http://pcl.example") == -1);
+	CHECK(line(&c, "pcl_url=https://user@pcl.example") == -1);
+	CHECK(line(&c, "pcl_url=https://pcl.example/api") == -1);
+	CHECK(line(&c, "pcl_url=https://pcl.example:0") == -1);
+	CHECK(line(&c, "pcl_url=https://pcl.example:123456") == -1);
+	CHECK(line(&c, "pcl_url=https://:8443") == -1);
+	CHECK(line(&c, "pcl_url=") == 0 && !c.pcl_url[0]);
+	CHECK(line(&c, "pcl_token=pcl_EXAMPLEnotAREALtoken_000") == 0);
+	CHECK(line(&c, "pcl_token=EXAMPLEnotAREALtoken_00000") == -1);
+	CHECK(line(&c, "pcl_token=pcl_EXAMPLE not a token") == -1);
+	CHECK(line(&c, "pcl_pin=00112233445566778899aabbccddeeff00112233445566778899AABBCCDDEEFF") == 0);
+	CHECK(line(&c, "pcl_pin=00:11") == -1);
+	CHECK(line(&c, "pcl_pin=0011223344556677") == -1);
 
 	CHECK(line(&c, "still_password=short") == -1 && !c.still_password[0]);
 	CHECK(line(&c, "still_password=\"correct horse battery\"") == 0);
@@ -247,6 +268,143 @@ static void test_long_line(void)
 	unlink(path);
 }
 
+static void test_json(void)
+{
+	char buf[256], small[8], out[64];
+	struct jw w;
+	struct jr r;
+	jr_token tok[JR_MAX_TOKENS];
+	long long n;
+
+	jw_init(&w, buf, sizeof(buf));
+	jw_open(&w);
+	jw_str(&w, "a", "q\"\\\n\x01");
+	jw_int(&w, "n", -42);
+	jw_key(&w, "o");
+	jw_open(&w);
+	jw_num1(&w, "f", 29.96);
+	jw_close(&w);
+	jw_close(&w);
+	CHECK(jw_ok(&w));
+	CHECK(!strcmp(buf, "{\"a\":\"q\\\"\\\\\\n\\u0001\",\"n\":-42,\"o\":{\"f\":30.0}}"));
+
+	jw_init(&w, small, sizeof(small));
+	jw_open(&w);
+	jw_str(&w, "long", "value");
+	CHECK(!jw_ok(&w) && strlen(small) < sizeof(small));
+
+	CHECK(jr_parse(&r, tok, buf, strlen(buf)) == 0);
+	CHECK(jr_string(&r, jr_find(&r, "a"), out, sizeof(out)) == 0 && !strcmp(out, "q\"\\\n\x01"));
+	CHECK(jr_long(&r, jr_find(&r, "n"), &n) == 0 && n == -42);
+	CHECK(jr_find(&r, "f") < 0); /* not at the top */
+	CHECK(jr_enter(&r, "o") == 0 && jr_find(&r, "f") >= 0);
+
+	const char *nested = "{\"x\":{\"a\":[1,{\"b\":2}],\"c\":3},\"settings_rev\":7,\"t\":true}";
+	CHECK(jr_parse(&r, tok, nested, strlen(nested)) == 0);
+	CHECK(jr_long(&r, jr_find(&r, "settings_rev"), &n) == 0 && n == 7);
+	CHECK(jr_true(&r, jr_find(&r, "t")));
+	CHECK(jr_find(&r, "c") < 0 && jr_find(&r, "b") < 0);
+
+	CHECK(jr_parse(&r, tok, "[1,2]", 5) < 0);
+	CHECK(jr_parse(&r, tok, "{\"a\":", 5) < 0);
+	CHECK(jr_parse(&r, tok, "{\"a\":\"\\u0000\"}", 14) == 0 && jr_string(&r, jr_find(&r, "a"), out, sizeof(out)) < 0);
+	CHECK(jr_parse(&r, tok, "{\"a\":\"abcdefgh\"}", 16) == 0 && jr_string(&r, jr_find(&r, "a"), small, sizeof(small)) < 0);
+	CHECK(jr_parse(&r, tok, "{\"a\":1.5}", 9) == 0 && jr_long(&r, jr_find(&r, "a"), &n) < 0);
+	CHECK(jr_parse(&r, tok, "{\"a\":99999999999999999999}", 26) == 0 && jr_long(&r, jr_find(&r, "a"), &n) < 0);
+}
+
+static void test_overlay(void)
+{
+	enum { W = 640, H = 360, S = 704 };
+	static uint8_t frame[S * H * 3 / 2];
+	uint8_t *uv = frame + S * H;
+	int bright = 0, outside = 0;
+
+	memset(frame, 100, sizeof(frame));
+	overlay_text(frame, uv, W, H, S, "482913");
+	for (int y = 0; y < H; y++)
+		for (int x = 0; x < S; x++) {
+			if (frame[y * S + x] == 235)
+				bright++;
+			if ((x >= W || y >= 80) && frame[y * S + x] != 100)
+				outside++;
+		}
+	CHECK(bright > 100);
+	CHECK(outside == 0);
+	CHECK(frame[8 * S + 8] == 16 && uv[4 * S + 8] == 128);
+	CHECK(uv[100 * S + 300] == 100);
+	/* too small or nonsense: nothing drawn, nothing broken */
+	overlay_text(frame, NULL, 32, 32, 32, "1");
+	overlay_text(NULL, NULL, W, H, S, "1");
+	overlay_text(frame, NULL, W, H, S, "12345678901234567890");
+}
+
+static void test_pcl(void)
+{
+	char host[64], port[8], buf[512], *body, text[1024], refused[128];
+	size_t len;
+	struct config card;
+	struct jr r;
+	jr_token tok[JR_MAX_TOKENS];
+
+	CHECK(pcl_split_url("https://pcl.example:8443", host, sizeof(host), port, sizeof(port)) == 0 &&
+	      !strcmp(host, "pcl.example") && !strcmp(port, "8443"));
+	CHECK(pcl_split_url("https://192.0.2.1/", host, sizeof(host), port, sizeof(port)) == 0 && !strcmp(port, "443"));
+	CHECK(pcl_split_url("https://[2001:db8::1]:9", host, sizeof(host), port, sizeof(port)) == 0 &&
+	      !strcmp(host, "2001:db8::1") && !strcmp(port, "9"));
+	CHECK(pcl_split_url("https://pcl.example/x", host, sizeof(host), port, sizeof(port)) < 0);
+	CHECK(pcl_split_url("http://pcl.example", host, sizeof(host), port, sizeof(port)) < 0);
+
+	snprintf(buf, sizeof(buf), "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 9\r\n\r\n{\"a\":12}xx");
+	CHECK(pcl_parse_response(buf, strlen(buf), &body, &len) == 200 && len == 9 && !strcmp(body, "{\"a\":12}x"));
+	snprintf(buf, sizeof(buf), "HTTP/1.1 403 Forbidden\r\ntransfer-encoding: chunked\r\n\r\n4\r\n{\"a\"\r\n3\r\n:1}\r\n0\r\n\r\n");
+	CHECK(pcl_parse_response(buf, strlen(buf), &body, &len) == 403 && !strcmp(body, "{\"a\":1}"));
+	snprintf(buf, sizeof(buf), "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nff\r\nshort");
+	CHECK(pcl_parse_response(buf, strlen(buf), &body, &len) < 0);
+	snprintf(buf, sizeof(buf), "HTTP/1.1 200 OK\r\nContent-Length: 50\r\n\r\nshort");
+	CHECK(pcl_parse_response(buf, strlen(buf), &body, &len) < 0);
+	snprintf(buf, sizeof(buf), "SSH-2.0\r\n\r\n");
+	CHECK(pcl_parse_response(buf, strlen(buf), &body, &len) < 0);
+
+	CHECK(pcl_remote_key("still_quality") && pcl_remote_key("still_password"));
+	CHECK(!pcl_remote_key("wifi_psk") && !pcl_remote_key("pcl_url") && !pcl_remote_key("still_port"));
+
+	config_defaults(&card);
+	snprintf(card.still_password, sizeof(card.still_password), "%s", "card password 1");
+	const char *ans = "{\"settings_rev\":5,\"settings\":{\"still_quality\":85,\"flip\":2,\"still_user\":\"cam\","
+			  "\"wifi_psk\":\"x\",\"led\":7,\"width\":1280,\"height\":720,\"still_password\":\"new password 12\"}}";
+	CHECK(jr_parse(&r, tok, ans, strlen(ans)) == 0);
+	CHECK(pcl_settings_text(&r, 5, &card, "", text, sizeof(text), refused, sizeof(refused)) == 0);
+	CHECK(strstr(text, "settings_rev=5\n") && strstr(text, "still_quality=85\n") && strstr(text, "flip=2\n"));
+	CHECK(strstr(text, "still_user=\"cam\"\n") && strstr(text, "still_password=\"new password 12\"\n"));
+	CHECK(!strstr(text, "wifi_psk=") && !strstr(text, "\nled="));
+	CHECK(!strcmp(refused, "wifi_psk,led") && strstr(text, "refused=wifi_psk,led\n"));
+
+	/* no password in the answer: the one from the page stays */
+	ans = "{\"settings_rev\":6,\"settings\":{\"still_quality\":70}}";
+	CHECK(jr_parse(&r, tok, ans, strlen(ans)) == 0);
+	CHECK(pcl_settings_text(&r, 6, &card, "new password 12", text, sizeof(text), refused, sizeof(refused)) == 0);
+	CHECK(strstr(text, "still_password=\"new password 12\"\n") && !refused[0]);
+
+	/* no settings at all: back to the card */
+	ans = "{\"settings_rev\":7}";
+	CHECK(jr_parse(&r, tok, ans, strlen(ans)) == 0);
+	CHECK(pcl_settings_text(&r, 7, &card, "", text, sizeof(text), refused, sizeof(refused)) == 0);
+	CHECK(!strstr(text, "still_") && strstr(text, "settings_rev=7\n"));
+
+	/* a size the encoder cannot take refuses the lot */
+	ans = "{\"settings_rev\":8,\"settings\":{\"width\":1000,\"height\":720}}";
+	CHECK(jr_parse(&r, tok, ans, strlen(ans)) == 0);
+	CHECK(pcl_settings_text(&r, 8, &card, "", text, sizeof(text), refused, sizeof(refused)) == 0);
+	CHECK(!strstr(text, "width=") && strstr(text, "refused=width,height"));
+
+	/* a value with a line break cannot sneak a key into remote.conf */
+	ans = "{\"settings_rev\":9,\"settings\":{\"still_user\":\"a\\nled=0\"}}";
+	CHECK(jr_parse(&r, tok, ans, strlen(ans)) == 0);
+	CHECK(pcl_settings_text(&r, 9, &card, "", text, sizeof(text), refused, sizeof(refused)) == 0);
+	CHECK(!strstr(text, "\nled=") && !strcmp(refused, "still_user"));
+}
+
 int main(void)
 {
 	test_long_line();
@@ -255,6 +413,9 @@ int main(void)
 	test_http();
 	test_auth();
 	test_picture();
+	test_json();
+	test_overlay();
+	test_pcl();
 	printf("%d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;
 }

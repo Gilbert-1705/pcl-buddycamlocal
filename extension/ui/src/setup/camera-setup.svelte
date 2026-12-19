@@ -22,6 +22,7 @@
     check,
     defaults,
     newPassword,
+    pclUrlFrom,
     pictureAddress,
     render,
     sizes,
@@ -32,7 +33,17 @@
 
   const t = heldHost().t;
 
-  let s = $state<CameraSettings>({ ...defaults(), still_password: newPassword() });
+  let s = $state<CameraSettings>({
+    ...defaults(),
+    still_password: newPassword(),
+    // This page comes from Connect Local, so its address is the usual answer.
+    pcl_url: pclUrlFrom(window.location.origin),
+  });
+  let reports = $state(s.pcl_url !== '');
+  const host = $derived(s.pcl_url.replace(/^https:\/\//, '').replace(/\/$/, ''));
+  const pinCommand = $derived(
+    `openssl s_client -connect ${host.includes(':') ? host : `${host}:443`} </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256`,
+  );
   let address = $state('');
 
   const problems = $derived(check(s));
@@ -299,6 +310,43 @@
         <Checkbox aria-labelledby="led-label" bind:checked={s.led} />
       {/snippet}
     </SettingsRow>
+
+    <h3 class="border-t border-border pt-4 text-body font-semibold">{t('section.pcl')}</h3>
+
+    <SettingsRow id="pcl_on" label={t('pcl.on.label')} description={t('pcl.on.help')} layout="switch">
+      {#snippet control()}
+        <Checkbox
+          aria-labelledby="pcl_on-label"
+          checked={reports}
+          onCheckedChange={(on: boolean) => {
+            reports = on;
+            s.pcl_url = on ? s.pcl_url || pclUrlFrom(window.location.origin) : '';
+          }}
+        />
+      {/snippet}
+    </SettingsRow>
+    {#if reports}
+      {#each [['pcl_url', 'pcl.url', 'url'], ['pcl_token', 'pcl.token', 'text'], ['pcl_pin', 'pcl.pin', 'text']] as const as [key, name, mode] (key)}
+        <SettingsRow id={key} label={t(`${name}.label`)} description={t(`${name}.help`)}>
+          {#snippet control()}
+            <div class="flex flex-col gap-1">
+              <Input
+                aria-labelledby={`${key}-label`}
+                aria-invalid={!!err(key)}
+                autocomplete="off"
+                spellcheck="false"
+                inputmode={mode}
+                value={s[key]}
+                oninput={(e) => set(key, text(e).trim())}
+              />
+              {@render problem(key)}
+            </div>
+          {/snippet}
+        </SettingsRow>
+      {/each}
+      <CopyField label={t('pcl.pin.command')} value={pinCommand} />
+      <p class="text-caption text-muted-foreground">{t('pcl.pin.note')}</p>
+    {/if}
 
     <h3 class="border-t border-border pt-4 text-body font-semibold">{t('section.result')}</h3>
 

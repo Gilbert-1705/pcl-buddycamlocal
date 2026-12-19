@@ -28,6 +28,10 @@ export interface CameraSettings {
   flip: number;
   ircut: boolean;
   led: boolean;
+  /** Connect Local; an empty pcl_url keeps the camera from calling out. */
+  pcl_url: string;
+  pcl_token: string;
+  pcl_pin: string;
 }
 
 export const defaults = (): CameraSettings => ({
@@ -53,6 +57,9 @@ export const defaults = (): CameraSettings => ({
   flip: 0,
   ircut: true,
   led: true,
+  pcl_url: '',
+  pcl_token: '',
+  pcl_pin: '',
 });
 
 /** The picture sizes offered; the sensor has 1920x1080. */
@@ -131,6 +138,12 @@ export const check = (s: CameraSettings): Problems => {
   if (!sizes.some(([w, h]) => w === s.width && h === s.height)) p.width = 'error.size';
   if (!isWholeIn(s.flip, 0, 3)) p.flip = 'error.flip';
 
+  if (s.pcl_url) {
+    if (s.pcl_url.length > 127 || !isPclUrl(s.pcl_url)) p.pcl_url = 'error.pclUrl';
+    if (!/^pcl_[A-Za-z0-9_]{16,123}$/.test(s.pcl_token)) p.pcl_token = 'error.pclToken';
+    if (s.pcl_pin && !/^[0-9a-f]{64}$/.test(normalPin(s.pcl_pin))) p.pcl_pin = 'error.pclPin';
+  }
+
   return p;
 };
 
@@ -141,13 +154,26 @@ export const check = (s: CameraSettings): Problems => {
  */
 const q = (v: string): string => `"${v}"`;
 
+/** https://host[:port] as camd takes it (valid_url in config.c). */
+export const isPclUrl = (s: string): boolean => {
+  const m = /^https:\/\/(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9.-]+)(?::([0-9]{1,5}))?\/?$/.exec(s);
+  if (!m) return false;
+  return m[2] === undefined || (Number(m[2]) >= 1 && Number(m[2]) <= 65535);
+};
+
+/** The pin as camd takes it: 64 hex digits, colons and spaces dropped. */
+export const normalPin = (s: string): string => s.replace(/[\s:]/g, '').toLowerCase();
+
+/** The address this page was loaded from, when the camera can use it. */
+export const pclUrlFrom = (origin: string): string => (isPclUrl(origin) ? origin : '');
+
 /** The file, or undefined while a setting is not valid. */
 export const render = (s: CameraSettings): string | undefined => {
   if (Object.keys(check(s)).length) return undefined;
 
   const lines = [
     '# pcl-buddycamlocal settings, made with BuddyCam Local in Prusa Connect Local.',
-    '# Holds your Wi-Fi and picture passwords: keep this file and the card to yourself.',
+    '# Holds your Wi-Fi and picture passwords and a server token: keep this file and the card to yourself.',
     '',
     `hostname=${q(s.hostname)}`,
     `wifi_ssid=${q(s.wifi_ssid)}`,
@@ -181,6 +207,15 @@ export const render = (s: CameraSettings): string | undefined => {
     `led=${s.led ? 1 : 0}`,
     '',
   );
+  if (s.pcl_url) {
+    lines.push(
+      '# Connect Local: the camera reports here (docs/device-api.md).',
+      `pcl_url=${q(s.pcl_url)}`,
+      `pcl_token=${q(s.pcl_token)}`,
+    );
+    if (s.pcl_pin) lines.push(`pcl_pin=${q(normalPin(s.pcl_pin))}`);
+    lines.push('');
+  }
   // CRLF is fine for the firmware; LF keeps the file plain.
   return lines.join('\n');
 };

@@ -2,13 +2,13 @@
 #
 #   make core      fetches the Prusa Connect Local source tree into .core
 #                  (component library and typed client for the page)
-#   make test      generator tests and the manifest check
+#   make test      Go vet and tests, generator tests, manifest check
 #   make check     type check of the page
 #   make ui-build  builds the page into ui/dist (module.yaml at its root, the
 #                  bundle under ui/). The marketplace builder runs this.
 #   make release   builds the extension into release/
 #
-# Needs: Node 22, pnpm, Go 1.26 (manifest check), git, sha256sum.
+# Needs: Go 1.26, Node 22, pnpm, git, sha256sum.
 
 CORE_REPO   ?= https://github.com/prusa3d/prusa-connect.git
 CORE_COMMIT ?= v0.1.0-beta.3
@@ -53,6 +53,7 @@ ui-build: core
 # CONF_OUT=<file> also writes a generated camera.conf for the firmware's
 # parser check (see .github/workflows/ci.yml).
 test: core-sdk
+	go vet ./... && go test -count=1 ./...
 	cd ui && node --experimental-strip-types --test src/conf.test.ts
 	cd tools/manifest-check && go run . ../../module.yaml
 

@@ -93,3 +93,22 @@ ircut=1
 # 1: green LED on while pictures are served.
 #   default: 1
 led=1
+
+# ========================================================= Connect Local ====
+# The camera reports to the BuddyCam Local extension in Prusa Connect Local
+# every 10 seconds and takes settings, log requests and restarts from its
+# Cameras tab. Leave pcl_url empty (or out) and the camera never calls out.
+# Settings changed there are kept in buddycam/remote.conf on this card and
+# win over the ones above; delete that file to go back to this one.
+
+# https:// and the address of Connect Local with its port, no path.
+#pcl_url="https://pcl.example:8443"
+
+# A Connect Local API token of scope operate, made for the cameras.
+# Tokens expire (90 days unless set otherwise, at most 365): renew it here.
+#pcl_token=""
+
+# SHA-256 of the server's certificate (64 hex digits). Without it, put the
+# CA certificate on the card as buddycam/pcl-ca.pem. Nothing is sent to a
+# server that matches neither.
+#pcl_pin=""

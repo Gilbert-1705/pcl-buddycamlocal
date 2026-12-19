@@ -24,8 +24,17 @@ jobs:
       - name: Shell scripts
         run: shellcheck -s sh firmware/sdcard/lp_app.sh firmware/scripts/*.sh firmware/tests/*.sh extension/scripts/*.sh
 
+      - name: Cache Mbed TLS and jsmn
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: firmware/.deps
+          key: firmware-deps-${{ hashFiles('firmware/scripts/fetch-deps.sh') }}
+
       - name: Host tests
         run: make -C firmware test
+
+      - name: Connect Local client on the host (build only; tests/pcl-e2e.sh needs a server)
+        run: make -C firmware pcl-host
 
       - name: SDK commit
         id: sdk
@@ -55,7 +64,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: extension/tools/manifest-check/go.mod
+          go-version-file: extension/go.mod
           cache: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -64,7 +73,7 @@ jobs:
         run: corepack enable
       - name: Connect Local source tree
         run: make core
-      - name: Generator tests and manifest check
+      - name: Go tests, generator tests and manifest check
         run: CONF_OUT="$RUNNER_TEMP/generated.conf" make test
       - name: Generated camera.conf against the firmware
         working-directory: firmware
@@ -73,5 +82,7 @@ jobs:
           tests/bootscript.sh "$RUNNER_TEMP/generated.conf"
       - name: Type check
         run: make check
-      - name: Release folder
+      - name: Go race detector
+        run: go test -race -count=1 ./...
+      - name: Release folder (all platforms)
         run: make release && cat release/buddycamlocal/checksums.txt

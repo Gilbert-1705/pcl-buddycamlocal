@@ -4,9 +4,10 @@
 #
 #   release/buddycamlocal/module.yaml
 #   release/buddycamlocal/ui/index.js (+ ui/locales)
+#   release/buddycamlocal/buddycamlocal_<os>_<arch>   one per platform in module.yaml
 #   release/buddycamlocal/checksums.txt
 #
-# No process: the module is a page only (kind asset).
+# PLATFORMS=linux_amd64 builds only that platform, otherwise all from module.yaml.
 set -eu
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -14,6 +15,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 
 NAME=$(sed -n 's/^name:[[:space:]]*//p' "$ROOT/module.yaml" | head -1)
 VERSION=$(sed -n 's/^version:[[:space:]]*//p' "$ROOT/module.yaml" | head -1)
+PLATFORMS=${PLATFORMS:-$(awk '/^platforms:/{f=1;next} f&&/^[[:space:]]*-/{print $2;next} f{exit}' "$ROOT/module.yaml")}
 OUT=$ROOT/release/$NAME
 
 echo "==> $NAME $VERSION"
@@ -25,6 +27,14 @@ mkdir -p "$ROOT/release"
 rm -rf "$OUT"
 mkdir -p "$OUT"
 cp -R "$ROOT/ui/dist/." "$OUT/"
+for platform in $PLATFORMS; do
+	os=${platform%_*}
+	arch=${platform#*_}
+	echo "    $platform"
+	(cd "$ROOT" && CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags "-s -w" \
+		-o "$OUT/${NAME}_${platform}" .)
+	chmod +x "$OUT/${NAME}_${platform}"
+done
 (
 	cd "$OUT"
 	find . -type f ! -name checksums.txt | sed 's|^\./||' | LC_ALL=C sort | while IFS= read -r f; do

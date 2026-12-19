@@ -12,19 +12,30 @@ BuddyCam Local that fills in `camera.conf` for a camera's SD card:
 - download of `camera.conf`, and the picture address to paste as
   `camera_url` into Timelapse or Bed Guard
 
-Everything happens in the browser. The module has no process, no routes, no
-storage and no permissions: it is a page only (`kind: asset`). Nothing typed
-there is sent to the server or saved.
+Everything on that page happens in the browser; nothing typed there is sent
+to the server or saved. Since 0.2.0 it also fills in the Connect Local link
+(`pcl_url`, `pcl_token`, `pcl_pin`).
 
-Pairing, settings sent to the camera and the camera's picture in Connect
-Local come with a process in a later version.
+**Cameras page (since 0.2.0, needs firmware 0.2.0).** Cameras that report to
+Connect Local, with pairing (six-digit code drawn into the camera's
+picture), live status, settings, logs on request and restart. The camera
+always calls in; the module never connects to a camera. A Go process
+(`kind: sink`, `internal/cam`) serves the device and page API described in
+[`docs/device-api.md`](../docs/device-api.md) and keeps its records in the
+core's state store (`core-state.*`). It has no options, no egress and opens
+no port.
+
+Who may do what: any operator sees the cameras and may pair one or ask for
+its logs; only the person who paired a camera may change its settings,
+restart it or unpair it. A new picture password is kept only until the
+camera has taken it.
 
 ## Build and install
 
 ```sh
 make core       # Prusa Connect Local v0.1.0-beta.3 into .core (checked by commit)
-make test       # generator tests, manifest check with the SDK's parser
+make test       # Go vet and tests, generator tests, manifest check
 make check      # type check of the page
-make release    # release/buddycamlocal/ and release/buddycamlocal-<version>.tar.gz
-prusa-connect module add github.com/gilbert-1705/pcl-buddycamlocal@0.1.2 -from release/buddycamlocal -approve
+make release    # release/buddycamlocal/ (binaries per platform) and the .tar.gz
+prusa-connect module add github.com/gilbert-1705/pcl-buddycamlocal@0.2.0 -from release/buddycamlocal -approve
 ```

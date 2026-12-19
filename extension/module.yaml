@@ -1,26 +1,48 @@
-# BuddyCam Local for Prusa Connect Local: the browser half.
+# BuddyCam Local for Prusa Connect Local.
 #
-# Version 0.1.0 is one page and no process: a settings tab that fills in
-# camera.conf for the SD card of a Buddy3D camera running the
-# pcl-buddycamlocal firmware (firmware/ in this repository). Everything typed
-# there stays in the browser; the module has no routes, stores nothing and
-# reaches nothing outside Prusa Connect Local.
+# A module with both halves: the Go process (main.go) serves the cameras'
+# device API and the page's API (docs/device-api.md); the page under
+# Settings, Extensions, BuddyCam Local lists the cameras (pairing, status,
+# settings, logs, restart) and fills in camera.conf for a camera's SD card.
 #
-# Pairing, settings sent to the camera and pictures in Connect Local come with
-# a process in a later version.
+# The cameras ask, the module answers: it makes no connection of its own
+# (no egress, no ports).
+#
+# Install (see README.md):
+#   prusa-connect module add github.com/gilbert-1705/pcl-buddycamlocal@0.2.0 -from <release> -approve
 
 name: buddycamlocal
 title: BuddyCam Local
-summary: Sets up Buddy3D cameras running the BuddyCam Local firmware. Fills in the camera's settings file for its SD card, checked like the firmware checks it.
+summary: Manages Buddy3D cameras running the BuddyCam Local firmware. Pairs them with Connect Local, shows their status and logs, changes their settings and restarts them, and fills in the settings file for a camera's SD card.
 codeowner: Gilbert-1705
-kind: asset
-version: 0.1.2
+kind: sink
+version: 0.2.0
 license: MIT
+contract_major: 1
+openapi: openapi.json
+platforms:
+  - linux_amd64
+  - linux_arm64
+  - darwin_arm64
+  - darwin_amd64
+
+require:
+  # Built and tested against Prusa Connect Local 0.1.0-beta.3.
+  core: ">=0.1.0-beta.3"
+  # Cameras, pairings and uploaded logs are kept in the host's record store.
+  # It is served only where a record backend is declared under resources.db;
+  # without one the host holds the module back instead of starting it.
+  core-state.get: "*"
+  core-state.put: "*"
+  core-state.list: "*"
+  core-state.delete: "*"
 
 ui:
   entry: ui/index.js
   library: ">=0.1.0 <1.0.0"
   contributes:
     settings:
+      - id: cameras
+        title: Cameras
       - id: setup
         title: Camera setup

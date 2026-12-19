@@ -33,6 +33,9 @@ static pthread_t acceptor;
 static int acceptor_running;
 static atomic_int clients;
 static atomic_bool stopping;
+static atomic_ullong pictures;
+
+unsigned long long server_pictures(void) { return atomic_load(&pictures); }
 
 static int send_all(int fd, const void *buf, size_t len)
 {
@@ -75,8 +78,9 @@ static void serve_still(int fd, int head_only)
 		     "HTTP/1.1 200 OK\r\nContent-Type: image/jpeg\r\nContent-Length: %zu\r\n"
 		     "Cache-Control: no-store\r\nConnection: close\r\n\r\n",
 		     p->len);
-	if (n > 0 && n < (int)sizeof(hdr) && !send_all(fd, hdr, (size_t)n) && !head_only)
-		send_all(fd, p->data, p->len);
+	if (n > 0 && n < (int)sizeof(hdr) && !send_all(fd, hdr, (size_t)n) && !head_only &&
+	    !send_all(fd, p->data, p->len))
+		atomic_fetch_add(&pictures, 1);
 	picture_put(p);
 }
 

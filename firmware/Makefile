@@ -10,6 +10,7 @@
 VERSION  ?= $(shell cat ../VERSION 2>/dev/null || echo dev)
 SDK_COMMIT := 824b817f889c2cbff1d48fcdb18ab494a68f69d1
 SDK      ?= .sdk
+DEPS     ?= .deps
 BUILD    := build
 OUT      := out/sdcard
 
@@ -31,11 +32,19 @@ LDFLAGS  := -Wl,--gc-sections -Wl,--allow-shlib-undefined -Wl,-z,relro -Wl,-z,no
 	-Wl,-rpath,/oem/usr/lib:/usr/lib -L$(ROCKIT)/lib/lib32 -L$(AIQ)/lib
 LDLIBS   := -lrockit -lrkaiq -lpthread
 
-SRCS     := src/main.c src/log.c src/config.c src/http.c src/picture.c src/camera.c src/server.c src/board.c
-HDRS     := $(wildcard src/*.h)
+SRCS     := src/main.c src/log.c src/config.c src/http.c src/picture.c src/camera.c src/server.c src/board.c \
+	src/json.c src/overlay.c src/tls.c src/pcl.c
+HDRS     := $(wildcard src/*.h) src/third_party/bcl_mbedtls_config.h
 CAMD     := $(BUILD)/camd
 
-.PHONY: all camd test sdcard clean print-sdk-commit check-conf
+# Mbed TLS and jsmn, pinned in scripts/fetch-deps.sh, built in statically.
+MBEDTLS  := $(DEPS)/mbedtls
+DEPFLAGS := -I$(MBEDTLS)/include -Isrc/third_party -I$(DEPS)/jsmn \
+	-DMBEDTLS_CONFIG_FILE='"bcl_mbedtls_config.h"'
+MBED_SRCS := $(wildcard $(MBEDTLS)/library/*.c)
+MBED_ARM  := $(BUILD)/arm/libmbedtls.a
+
+.PHONY: all camd test sdcard clean print-sdk-commit check-conf deps pcl-host
 
 all: camd
 camd: $(CAMD)
@@ -43,19 +52,34 @@ camd: $(CAMD)
 $(SDK)/.commit:
 	scripts/fetch-sdk.sh $(SDK) $(SDK_COMMIT)
 
-$(CAMD): $(SRCS) $(HDRS) | $(SDK)/.commit
+deps $(DEPS)/mbedtls/.commit $(DEPS)/jsmn/.commit:
+	scripts/fetch-deps.sh $(DEPS)
+
+# The library once per target; the third-party code is built as it comes,
+# without our warning flags.
+$(MBED_ARM): src/third_party/bcl_mbedtls_config.h | $(SDK)/.commit $(DEPS)/mbedtls/.commit
+	@rm -rf $(BUILD)/arm/mbedtls && mkdir -p $(BUILD)/arm/mbedtls
+	@echo "  mbedtls (arm)"
+	@cd $(BUILD)/arm/mbedtls && for f in $(abspath $(MBED_SRCS)); do \
+		$(abspath $(CROSS))gcc -O2 -march=armv7-a -mfpu=neon -mfloat-abi=hard -ffunction-sections \
+		-fdata-sections -fstack-protector-strong -D_FORTIFY_SOURCE=2 \
+		$(patsubst -I%,-I$(abspath .)/%,$(filter -I%,$(DEPFLAGS))) $(filter -D%,$(DEPFLAGS)) \
+		-c $$f || exit 1; done
+	$(CROSS)ar rcs $@ $(BUILD)/arm/mbedtls/*.o
+
+$(CAMD): $(SRCS) $(HDRS) $(MBED_ARM) | $(SDK)/.commit $(DEPS)/jsmn/.commit
 	@mkdir -p $(BUILD)
 	@test "$$(cat $(SDK)/.commit)" = "$(SDK_COMMIT)" || { echo "SDK is not at $(SDK_COMMIT)"; exit 1; }
-	$(CROSS)gcc $(CFLAGS) $(ARMFLAGS) -o $@ $(SRCS) $(LDFLAGS) $(LDLIBS)
+	$(CROSS)gcc $(CFLAGS) $(ARMFLAGS) $(DEPFLAGS) -o $@ $(SRCS) $(MBED_ARM) $(LDFLAGS) $(LDLIBS)
 	$(CROSS)strip $@
 
 # Host tests: parser, authentication, picture sharing. Built with the host
 # compiler and sanitizers; no camera code is involved.
-TEST_SRCS := tests/test_main.c src/log.c src/config.c src/http.c src/picture.c
-test:
+TEST_SRCS := tests/test_main.c src/log.c src/config.c src/http.c src/picture.c src/json.c src/overlay.c src/pcl.c
+test: | $(DEPS)/jsmn/.commit
 	@mkdir -p $(BUILD)
 	$(CC) -O1 -g -std=gnu11 $(WARN) -fsanitize=address,undefined -fno-omit-frame-pointer \
-		-Isrc -o $(BUILD)/tests $(TEST_SRCS) -lpthread
+		-DPCL_HOST_TEST -Isrc -I$(DEPS)/jsmn -o $(BUILD)/tests $(TEST_SRCS) -lpthread
 	$(BUILD)/tests
 	$(CC) -O1 -g -std=gnu11 $(WARN) -fsanitize=address,undefined -fno-omit-frame-pointer \
 		-Isrc -o $(BUILD)/server_main tests/server_main.c src/server.c src/log.c src/config.c src/http.c \
@@ -69,8 +93,27 @@ sdcard: $(CAMD)
 	cp sdcard/lp_app.sh $(OUT)/lp_app.sh
 	cp sdcard/camera.conf.example $(OUT)/camera.conf.example
 	cp $(CAMD) $(OUT)/buddycam/bin/camd
+	mkdir -p $(OUT)/buddycam/licenses
+	cp $(MBEDTLS)/LICENSE $(OUT)/buddycam/licenses/mbedtls-LICENSE.txt
+	cp $(DEPS)/jsmn/LICENSE $(OUT)/buddycam/licenses/jsmn-LICENSE.txt
+	cp ../LICENSE $(OUT)/buddycam/licenses/pcl-buddycamlocal-LICENSE.txt
 	echo "$(VERSION)" > $(OUT)/buddycam/VERSION
 	cd $(OUT) && find . -type f ! -name SHA256SUMS | sort | xargs sha256sum > SHA256SUMS
+
+# The Connect Local client on the host, for tests/pcl-e2e.sh (needs a
+# Connect Local with the extension; see that script).
+MBED_HOST := $(BUILD)/host/libmbedtls.a
+$(MBED_HOST): src/third_party/bcl_mbedtls_config.h | $(DEPS)/mbedtls/.commit
+	@rm -rf $(BUILD)/host/mbedtls && mkdir -p $(BUILD)/host/mbedtls
+	@echo "  mbedtls (host)"
+	@cd $(BUILD)/host/mbedtls && for f in $(abspath $(MBED_SRCS)); do \
+		$(CC) -O1 -g $(patsubst -I%,-I$(abspath .)/%,$(filter -I%,$(DEPFLAGS))) $(filter -D%,$(DEPFLAGS)) \
+		-c $$f || exit 1; done
+	ar rcs $@ $(BUILD)/host/mbedtls/*.o
+
+pcl-host: $(MBED_HOST) | $(DEPS)/jsmn/.commit
+	$(CC) -O1 -g -std=gnu11 $(WARN) -fsanitize=address,undefined -fno-omit-frame-pointer $(DEPFLAGS) -Isrc \
+		-o $(BUILD)/pcl_main tests/pcl_main.c src/pcl.c src/tls.c src/json.c src/config.c src/log.c $(MBED_HOST) -lpthread
 
 # check-conf FILE=camera.conf: camd's parser on a settings file
 check-conf:

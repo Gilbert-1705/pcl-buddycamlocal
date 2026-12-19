@@ -5,6 +5,7 @@
  * dynamically and do not ship them. API names and structures as in the
  * Luckfox Pico SDK headers (Apache-2.0). */
 #include "camera.h"
+#include "overlay.h"
 
 #include <pthread.h>
 #include <stdatomic.h>
@@ -46,6 +47,36 @@ static int want;                    /* a picture is waiting for a frame */
 static int have;                    /* handed over, not yet taken */
 static VIDEO_FRAME_INFO_S handed;
 static atomic_ullong frames;        /* frames seen, for the log */
+static pthread_mutex_t overlay_lock = PTHREAD_MUTEX_INITIALIZER;
+static char overlay[17];            /* drawn into pictures, "" for none */
+
+unsigned long long camera_frames(void) { return atomic_load(&frames); }
+
+void camera_set_overlay(const char *text)
+{
+	pthread_mutex_lock(&overlay_lock);
+	snprintf(overlay, sizeof(overlay), "%s", text ? text : "");
+	pthread_mutex_unlock(&overlay_lock);
+}
+
+/* The pairing code into the frame before the encoder reads it. */
+static void draw_overlay(VIDEO_FRAME_INFO_S *frame)
+{
+	char text[sizeof(overlay)];
+
+	pthread_mutex_lock(&overlay_lock);
+	memcpy(text, overlay, sizeof(text));
+	pthread_mutex_unlock(&overlay_lock);
+	if (!text[0])
+		return;
+	uint8_t *y = RK_MPI_MB_Handle2VirAddr(frame->stVFrame.pMbBlk);
+	int stride = (int)frame->stVFrame.u32VirWidth, rows = (int)frame->stVFrame.u32VirHeight;
+	if (!y || stride < (int)frame->stVFrame.u32Width || rows < (int)frame->stVFrame.u32Height)
+		return;
+	overlay_text(y, y + (long)stride * rows, (int)frame->stVFrame.u32Width, (int)frame->stVFrame.u32Height,
+		     stride, text);
+	RK_MPI_SYS_MmzFlushCache(frame->stVFrame.pMbBlk, RK_FALSE);
+}
 
 static XCamReturn on_isp_error(rk_aiq_err_msg_t *msg)
 {
@@ -278,6 +309,7 @@ static struct picture *encode_one(void)
 		return NULL;
 	}
 	taken = now_us();
+	draw_overlay(&frame);
 	ret = RK_MPI_VENC_SendFrame(JPEG_CHN, &frame, ENCODE_WAIT_MS);
 	if (ret) {
 		RK_MPI_VI_ReleaseChnFrame(PIPE, CHN, &frame);

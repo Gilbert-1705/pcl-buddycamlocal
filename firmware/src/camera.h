@@ -6,4 +6,9 @@
 int camera_start(void);
 void camera_stop(void);
 
+/* Frames taken from the sensor since start (for the frame rate). */
+unsigned long long camera_frames(void);
+/* Text drawn into every picture (the pairing code); "" or NULL for none. */
+void camera_set_overlay(const char *text);
+
 #endif

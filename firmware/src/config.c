@@ -56,6 +56,61 @@ static int valid_path(const char *s)
 	return 1;
 }
 
+/* https://host[:port] with an optional trailing slash; host is a name, IPv4 or
+ * [IPv6]. No user, path, query or fragment. */
+static int valid_url(const char *s)
+{
+	const char *p;
+	size_t host = 0;
+
+	if (strncmp(s, "https://", 8))
+		return 0;
+	p = s + 8;
+	if (*p == '[') {
+		for (p++; *p && *p != ']'; p++, host++)
+			if (!isxdigit((unsigned char)*p) && *p != ':' && *p != '.')
+				return 0;
+		if (*p++ != ']')
+			return 0;
+	} else {
+		for (; *p && *p != ':' && *p != '/'; p++, host++)
+			if (!isalnum((unsigned char)*p) && *p != '.' && *p != '-')
+				return 0;
+	}
+	if (!host)
+		return 0;
+	if (*p == ':') {
+		long port = 0;
+		size_t d = 0;
+		for (p++; isdigit((unsigned char)*p) && d < 6; p++, d++)
+			port = port * 10 + (*p - '0');
+		if (!d || port < 1 || port > 65535)
+			return 0;
+	}
+	if (*p == '/')
+		p++;
+	return *p == '\0';
+}
+
+/* pcl_ + base62, as Connect Local mints its API tokens. */
+static int valid_token(const char *s)
+{
+	if (strncmp(s, "pcl_", 4))
+		return 0;
+	for (s += 4; *s; s++)
+		if (!isalnum((unsigned char)*s) && *s != '_')
+			return 0;
+	return 1;
+}
+
+static int valid_pin(const char *s)
+{
+	for (; *s; s++)
+		if (!isxdigit((unsigned char)*s))
+			return 0;
+	return 1;
+}
+
 #define OFF(f) offsetof(struct config, f)
 static const struct key keys[] = {
 	{ "width", K_INT, OFF(width), 320, 1920, NULL, 0 },
@@ -70,6 +125,9 @@ static const struct key keys[] = {
 	{ "still_password", K_STR, OFF(still_password), 12, 64, NULL, 1 },
 	{ "ircut", K_INT, OFF(ircut), 0, 1, NULL, 0 },
 	{ "led", K_INT, OFF(led), 0, 1, NULL, 0 },
+	{ "pcl_url", K_STR, OFF(pcl_url), 12, CFG_STR_MAX - 1, valid_url, 1 },
+	{ "pcl_token", K_STR, OFF(pcl_token), 20, CFG_STR_MAX - 1, valid_token, 1 },
+	{ "pcl_pin", K_STR, OFF(pcl_pin), 64, 64, valid_pin, 1 },
 };
 
 /* Keys read by the boot script (lp_app.sh), not by the daemon. */

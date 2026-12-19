@@ -151,13 +151,21 @@ led_off() { [ -e /sys/class/gpio/gpio56/value ] && echo 0 > /sys/class/gpio/gpio
     while true; do
         [ -f "$CAMD_LOG" ] && [ "$(wc -c < "$CAMD_LOG")" -gt 1048576 ] && mv -f "$CAMD_LOG" "$CAMD_LOG.1"
         began=$(cut -d. -f1 /proc/uptime)
-        "$RUN/bin/camd" -c "$CONF" >> "$CAMD_LOG" 2>&1 < /dev/null
+        "$RUN/bin/camd" -c "$CONF" -d "$HOME_DIR" >> "$CAMD_LOG" 2>&1 < /dev/null
         rc=$?
         ran=$(( $(cut -d. -f1 /proc/uptime) - began ))
         say "camd ended (code $rc) after ${ran}s" >> "$CAMD_LOG"
         led_off
-        # ran for a while: restart soon; crashed quickly: wait longer, up to a minute
-        if [ $ran -gt 60 ]; then pause=2; else pause=$((pause * 2)); [ $pause -gt 60 ] && pause=60; fi
+        # 3: new settings or a restart from Connect Local; 4: restart the camera
+        if [ $rc -eq 4 ]; then
+            say "restarting the camera, asked for in Connect Local" >> "$CAMD_LOG"
+            sync; sleep 1; reboot
+            sleep 30
+        fi
+        # ran for a while or asked to: restart soon; crashed quickly: wait longer, up to a minute
+        if [ $rc -eq 3 ]; then pause=1
+        elif [ $ran -gt 60 ]; then pause=2
+        else pause=$((pause * 2)); [ $pause -gt 60 ] && pause=60; fi
         sleep $pause
     done
 ) &
