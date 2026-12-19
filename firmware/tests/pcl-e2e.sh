@@ -5,21 +5,20 @@
 # Local with the extension installed, on one machine. No camera needed:
 # build/pcl_main (make pcl-host) is the client with a stub camera.
 #
-#   tests/pcl-e2e.sh URL PIN TOKEN JAR [CA]
+#   tests/pcl-e2e.sh URL PIN JAR [CA]
 #
 # URL    https://host:port of a test Connect Local (never a production one)
 # PIN    SHA-256 of its certificate (64 hex)
-# TOKEN  a token of scope operate, made for this test; revoke it afterwards
 # JAR    a curl cookie jar with a logged-in session of the same server
 # CA     the server's CA certificate for curl, if the system does not trust it
 #
 # Walks: pairing (wrong and right code), status, settings with a password,
 # restart with remote.conf, logs, restart of the camera, unpairing with a
-# new key, a wrong pin and a wrong token. Leaves its card folder in a
+# new key, a wrong pin, and that the device routes need no token. Leaves its card folder in a
 # temporary directory and prints where.
 set -eu
 
-url=${1:?url}; pin=${2:?pin}; token=${3:?token}; jar=${4:?cookie jar}; ca=${5:-}
+url=${1:?url}; pin=${2:?pin}; jar=${3:?cookie jar}; ca=${4:-}
 here=$(cd "$(dirname "$0")/.." && pwd)
 bin=$here/build/pcl_main
 [ -x "$bin" ] || { echo "run make pcl-host first" >&2; exit 2; }
@@ -34,7 +33,6 @@ umask 077
 cat > "$work/camera.conf" <<CONF
 still_password="card password 12"
 pcl_url="$url"
-pcl_token="$token"
 pcl_pin="$pin"
 CONF
 
@@ -98,10 +96,7 @@ page -o /dev/null -X DELETE "$api/cameras/$cam/pair"
 sed "s/^pcl_pin=.*/pcl_pin=\"$(printf 'ab%.0s' $(seq 32))\"/" "$work/camera.conf" > "$work/wrong-pin.conf"
 "$bin" "$work/wrong-pin.conf" "$card" 4 > "$work/run4.log" 2>&1 || true
 grep -q "does not match pcl_pin; it has $pin" "$work/run4.log" && ok "wrong pin refused, fingerprint logged" || bad "wrong pin"
-sed 's/^pcl_token=.*/pcl_token="pcl_EXAMPLEnotAREALtoken_000"/' "$work/camera.conf" > "$work/wrong-token.conf"
-"$bin" "$work/wrong-token.conf" "$card" 4 > "$work/run5.log" 2>&1 || true
-grep -q 'pcl_token refused (401)' "$work/run5.log" && ok "wrong token refused" || bad "wrong token"
-
+grep -q 'pcl_token' "$work"/run*.log && bad "token mentioned" || ok "no token used"
 page -o /dev/null -X DELETE "$api/cameras/$cam" || true
 echo "$fails failed"
 [ "$fails" -eq 0 ]

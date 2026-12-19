@@ -3,7 +3,12 @@
 #include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <netdb.h>
+#include <poll.h>
 #include <sys/socket.h>
+#include <unistd.h>
 #include <sys/time.h>
 
 #include "mbedtls/ctr_drbg.h"
@@ -67,6 +72,60 @@ static void why(const char *what, int ret)
 	ERR("pcl: %s: %s (-0x%04x)", what, buf, (unsigned)-ret);
 }
 
+/* TCP connect with a time limit: a firewall that drops packets would
+ * otherwise hold the caller for the system's ~2 minutes. Returns the socket
+ * (blocking again), or -1; the reason is logged. */
+static int connect_within(const char *host, const char *port, int timeout_ms)
+{
+	struct addrinfo hints, *list = NULL, *a;
+	int fd = -1, rc;
+
+	memset(&hints, 0, sizeof(hints));
+	hints.ai_family = AF_UNSPEC;
+	hints.ai_socktype = SOCK_STREAM;
+	hints.ai_protocol = IPPROTO_TCP;
+	if ((rc = getaddrinfo(host, port, &hints, &list)) != 0) {
+		ERR("pcl: connect: cannot resolve %s (%s)", host, gai_strerror(rc));
+		return -1;
+	}
+	for (a = list; a; a = a->ai_next) {
+		struct pollfd p;
+		int err = 0, flags;
+		socklen_t len = sizeof(err);
+
+		fd = socket(a->ai_family, a->ai_socktype | SOCK_CLOEXEC, a->ai_protocol);
+		if (fd < 0)
+			continue;
+		flags = fcntl(fd, F_GETFL, 0);
+		fcntl(fd, F_SETFL, flags | O_NONBLOCK);
+		rc = connect(fd, a->ai_addr, a->ai_addrlen);
+		if (rc < 0 && errno == EINPROGRESS) {
+			p.fd = fd;
+			p.events = POLLOUT;
+			int ready = poll(&p, 1, timeout_ms);
+			if (ready == 1 && getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &len) == 0 && err == 0) {
+				rc = 0;
+			} else {
+				rc = -1;
+				if (ready == 0)
+					errno = ETIMEDOUT;
+				else if (err)
+					errno = err;
+			}
+		}
+		if (rc == 0) {
+			fcntl(fd, F_SETFL, flags);
+			break;
+		}
+		close(fd);
+		fd = -1;
+	}
+	if (fd < 0)
+		ERR("pcl: connect: %s port %s: %s", host, port, errno == ETIMEDOUT ? "no answer within the time limit" : strerror(errno));
+	freeaddrinfo(list);
+	return fd;
+}
+
 void tls_close(struct tls *t)
 {
 	if (!t)
@@ -128,10 +187,8 @@ struct tls *tls_open(const char *host, const char *port, const char *pin, const 
 		goto fail;
 	}
 
-	if ((ret = mbedtls_net_connect(&t->net, host, port, MBEDTLS_NET_PROTO_TCP))) {
-		why("connect", ret);
+	if ((t->net.fd = connect_within(host, port, timeout_ms)) < 0)
 		goto fail;
-	}
 	{
 		/* sends must not hang either */
 		struct timeval tv = { timeout_ms / 1000, (timeout_ms % 1000) * 1000 };

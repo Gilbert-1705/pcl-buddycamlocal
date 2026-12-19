@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "BuddyCam Local",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "description": "Device and page API of BuddyCam Local. See docs/device-api.md."
   },
   "paths": {
@@ -10,7 +10,7 @@
       "post": {
         "operationId": "deviceHello",
         "summary": "Camera says hello",
-        "description": "A camera announces itself after start. An unpaired camera sends its pairing code and is answered camera/PAIRING_REQUIRED; a paired one gets its name and, when its revision differs, its settings.",
+        "description": "Public route, no caller (the camera proves itself with its key). A camera announces itself after start with its key, a pairing code and its own address. An unpaired camera is answered camera/PAIRING_REQUIRED and kept in memory only, at most 8 at a time (camera/TOO_MANY_UNPAIRED); a paired one gets its name and, when its revision differs, its settings.",
         "responses": {
           "200": {
             "description": "OK"
@@ -42,7 +42,7 @@
       "post": {
         "operationId": "deviceState",
         "summary": "Camera reports its state",
-        "description": "Every 10 s: the camera's status. The answer may carry new settings, a log request or a restart.",
+        "description": "Public route, paired cameras only (key checked). Every 10 s: the camera's status. The answer may carry new settings, a log request or a restart.",
         "responses": {
           "200": {
             "description": "OK"
@@ -74,7 +74,7 @@
       "post": {
         "operationId": "deviceLog",
         "summary": "Camera uploads its logs",
-        "description": "The last part of boot.log and camd.log, for a log request the page made.",
+        "description": "Public route, paired cameras only (key checked). The last part of boot.log and camd.log, for a log request the page made.",
         "responses": {
           "200": {
             "description": "OK"

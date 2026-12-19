@@ -25,7 +25,7 @@ import (
 //
 // The key travels inside the request body because a module only gets the
 // default request headers (routesapi.GrantedRequestHeaders); the body is
-// protected by TLS like the API token.
+// protected by TLS.
 
 // Pairing is the stored pairing of a camera.
 type Pairing struct {
@@ -48,6 +48,13 @@ type pending struct {
 	code     string
 	expires  time.Time
 	attempts int
+
+	// What the camera said about itself, for the page. Nothing of a camera
+	// that is not paired is stored: its requests need no credential.
+	firmware  string
+	address   string
+	firstSeen time.Time
+	lastSeen  time.Time
 }
 
 // lockout is a camera whose code was guessed wrong too often: no pairing
@@ -59,6 +66,11 @@ type lockout struct {
 
 const (
 	pairFor      = 10 * time.Minute
+	// maxPending bounds the cameras asking to be paired at one time. The
+	// requests need no credential, so anyone who reaches the server could
+	// ask; more cameras than this have to wait until one is paired, dropped
+	// or gone for ten minutes.
+	maxPending = 8
 	pairAttempts = 5
 	pairLockFor  = 10 * time.Minute
 )
@@ -122,26 +134,40 @@ func (s *Service) authCamera(w http.ResponseWriter, r *http.Request, id, key str
 
 // offerPairing keeps a camera's pairing request until the page confirms it.
 // A newer request for the same camera replaces an older one, but keeps the
-// count of wrong codes when the code is the same. It reports false when the
-// code was guessed at too often: the camera must show a new one.
-func (s *Service) offerPairing(id, key, code string) bool {
+// count of wrong codes when the code is the same. fresh is false when the
+// code was guessed at too often: the camera must show a new one. ok is false
+// when maxPending other cameras are asking already.
+func (s *Service) offerPairing(id, key, code, firmware, address string) (fresh, ok bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	s.dropExpiredPairings()
 
-	if l, ok := s.lockouts[id]; ok && l.code == code {
-		return false
+	if l, locked := s.lockouts[id]; locked && l.code == code {
+		return false, true
 	}
 
-	attempts := 0
-	if old, ok := s.pendings[id]; ok && old.code == code {
-		attempts = old.attempts
+	now := s.now()
+	old, known := s.pendings[id]
+
+	if !known && len(s.pendings) >= maxPending {
+		return true, false
 	}
 
-	s.pendings[id] = &pending{keyHash: keyHash(key), code: code, expires: s.now().Add(pairFor), attempts: attempts}
+	attempts, first := 0, now
+	if known {
+		first = old.firstSeen
+		if old.code == code {
+			attempts = old.attempts
+		}
+	}
 
-	return true
+	s.pendings[id] = &pending{
+		keyHash: keyHash(key), code: code, expires: now.Add(pairFor), attempts: attempts,
+		firmware: cleanFirmware(firmware), address: address, firstSeen: first, lastSeen: now,
+	}
+
+	return true, true
 }
 
 // dropExpiredPairings forgets old requests and ended lockouts. Hold s.mu.
@@ -238,9 +264,16 @@ func (s *Service) pagePair(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	hash := p.keyHash
+	hash, firmware := p.keyHash, p.firmware
 	delete(s.pendings, id)
 	s.mu.Unlock()
+
+	// The camera gets its record now, made by a signed-in person.
+	if _, err := s.noteCamera(r.Context(), id, firmware); err != nil {
+		storeFailed(w, "The camera could not be stored")
+
+		return
+	}
 
 	rec := Pairing{KeyHash: hex.EncodeToString(hash[:]), PairedAt: s.now().UTC(), PairedBy: routesapi.PrincipalOf(r)}
 	if err := s.putJSON(r.Context(), "pair/"+id, rec); err != nil {

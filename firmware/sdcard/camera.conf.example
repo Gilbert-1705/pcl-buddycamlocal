@@ -37,10 +37,12 @@ lan_only=0
 
 # ================================================================== clock ====
 
-# NTP server, e.g. your router. Empty: no time sync (log times start at the
-# camera's clock).
+# NTP server, e.g. your router, or a public pool (the camera then needs UDP
+# 123 to the internet). Empty: no time sync, the clock starts at 1970: log
+# times are useless and a CA certificate (pcl-ca.pem) is refused as not yet
+# valid. The setup page in Connect Local prefills pool.ntp.org.
 #   default: (empty)
-ntp_server=""
+ntp_server="pool.ntp.org"
 
 # POSIX time zone, e.g. UTC0 or CET-1CEST,M3.5.0,M10.5.0/3 (central Europe).
 #   default: UTC0
@@ -103,10 +105,6 @@ led=1
 
 # https:// and the address of Connect Local with its port, no path.
 #pcl_url="https://pcl.example:8443"
-
-# A Connect Local API token of scope operate, made for the cameras.
-# Tokens expire (90 days unless set otherwise, at most 365): renew it here.
-#pcl_token=""
 
 # SHA-256 of the server's certificate (64 hex digits). Without it, put the
 # CA certificate on the card as buddycam/pcl-ca.pem. Nothing is sent to a

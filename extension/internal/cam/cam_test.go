@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -124,7 +125,8 @@ func (r *rig) do(principal, method, path string, body any) (int, map[string]any,
 func (r *rig) device(path string, body map[string]any) (int, map[string]any) {
 	r.t.Helper()
 
-	code, out, _ := r.do("user:camera-token", http.MethodPost, path, body)
+	// Public routes: the host passes no caller.
+	code, out, _ := r.do("", http.MethodPost, path, body)
 
 	return code, out
 }
@@ -132,7 +134,7 @@ func (r *rig) device(path string, body map[string]any) (int, map[string]any) {
 func (r *rig) pair() {
 	r.t.Helper()
 
-	hello := map[string]any{"camera": camID, "key": camKey, "pair_code": "482913", "firmware": "0.2.0"}
+	hello := map[string]any{"camera": camID, "key": camKey, "pair_code": "482913", "firmware": "0.2.0", "ip": "192.0.2.20"}
 	if code, out := r.device("/device/v1/hello", hello); code != 403 || out["code"] != CodePairingRequired {
 		r.t.Fatalf("hello unpaired: %d %v", code, out)
 	}
@@ -408,5 +410,75 @@ func TestAFailingStoreIsNamed(t *testing.T) {
 	code, out, body := r.do(owner, "GET", "/cameras", nil)
 	if code != 503 || out["code"] != CodeStoreUnavailable || strings.Contains(body, "wirerpc") {
 		t.Fatalf("%d %s", code, body)
+	}
+}
+
+func TestNothingStoredBeforePairing(t *testing.T) {
+	r := newRig(t)
+
+	hello := map[string]any{"camera": camID, "key": camKey, "pair_code": "482913", "firmware": "0.2.1", "ip": "192.0.2.20"}
+	if code, _ := r.device("/device/v1/hello", hello); code != 403 {
+		t.Fatalf("hello: %d", code)
+	}
+
+	if len(r.store.m) != 0 {
+		t.Fatalf("stored before pairing: %v", r.store.m)
+	}
+
+	// The page lists it from memory, with the address for the picture link.
+	_, _, body := r.do(owner, "GET", "/cameras", nil)
+	if !strings.Contains(body, `"state":"pending"`) || !strings.Contains(body, `"address":"192.0.2.20"`) ||
+		!strings.Contains(body, `"firmware":"0.2.1"`) || strings.Contains(body, "482913") {
+		t.Fatalf("cameras: %s", body)
+	}
+
+	// Not an address: dropped.
+	hello["ip"] = "http://evil.example/"
+	r.device("/device/v1/hello", hello)
+	if _, _, body = r.do(owner, "GET", "/cameras", nil); strings.Contains(body, "evil") {
+		t.Fatalf("address kept: %s", body)
+	}
+
+	// Forgetting it drops the request; the record comes only with pairing.
+	if code, _, _ := r.do(owner, "DELETE", "/cameras/"+camID, nil); code != 204 {
+		t.Fatalf("forget pending: %d", code)
+	}
+
+	r.pair()
+
+	if _, ok := r.store.m["camera/"+camID]; !ok {
+		t.Fatal("no record after pairing")
+	}
+}
+
+func TestPendingCamerasAreBounded(t *testing.T) {
+	r := newRig(t)
+
+	hello := func(i int) int {
+		id := fmt.Sprintf("cam_%012x", i)
+		code, _ := r.device("/device/v1/hello", map[string]any{"camera": id, "key": camKey, "pair_code": "123456"})
+
+		return code
+	}
+
+	for i := 0; i < maxPending; i++ {
+		if code := hello(i); code != 403 {
+			t.Fatalf("camera %d: %d", i, code)
+		}
+	}
+
+	if code := hello(maxPending); code != 429 {
+		t.Fatalf("over the limit: %d", code)
+	}
+
+	// One that asks already may ask again.
+	if code := hello(0); code != 403 {
+		t.Fatalf("again: %d", code)
+	}
+
+	// Ten minutes later the requests are gone and there is room again.
+	r.now = r.now.Add(11 * time.Minute)
+	if code := hello(maxPending); code != 403 {
+		t.Fatalf("after expiry: %d", code)
 	}
 }

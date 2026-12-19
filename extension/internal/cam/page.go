@@ -28,6 +28,9 @@ type CameraView struct {
 	LogAsked        bool        `json:"log_asked"`
 	Log             *LogUpload  `json:"log,omitempty"`
 	MayChange       bool        `json:"may_change"`
+	// Address is what a camera asking to be paired gave as its own, for the
+	// link to its picture. Empty once paired: then live.ip has it.
+	Address string `json:"address,omitempty"`
 }
 
 const timeFormat = "2006-01-02T15:04:05Z07:00"
@@ -89,6 +92,36 @@ func (s *Service) pageCameras(w http.ResponseWriter, r *http.Request) {
 
 		out = append(out, v)
 	}
+
+	// Cameras asking to be paired that have no record yet: only in memory.
+	seen := map[string]bool{}
+	for _, v := range out {
+		seen[v.ID] = true
+	}
+
+	s.mu.Lock()
+	s.dropExpiredPairings()
+
+	for id, p := range s.pendings {
+		if seen[id] {
+			continue
+		}
+
+		exp := p.expires
+		out = append(out, CameraView{
+			ID: id, Name: "Camera " + id[len(id)-4:], Firmware: p.firmware,
+			FirstSeen: p.firstSeen.UTC().Format(timeFormat), LastSeen: p.lastSeen.UTC().Format(timeFormat),
+			Pairing: PairingView{State: "pending", PendingExpires: &exp}, Address: p.address,
+		})
+	}
+
+	for i := range out {
+		if p, ok := s.pendings[out[i].ID]; ok && out[i].Pairing.State == "pending" {
+			out[i].Address = p.address
+			out[i].LastSeen = p.lastSeen.UTC().Format(timeFormat)
+		}
+	}
+	s.mu.Unlock()
 
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	answer(w, http.StatusOK, map[string]any{"cameras": out})
@@ -281,7 +314,19 @@ func (s *Service) pageForget(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 
 	if _, err := s.record(r.Context(), id); err != nil {
-		unknownCamera(w, id)
+		// A camera that only asked to be paired: drop the request.
+		s.mu.Lock()
+		_, asking := s.pendings[id]
+		delete(s.pendings, id)
+		s.mu.Unlock()
+
+		if !asking {
+			unknownCamera(w, id)
+
+			return
+		}
+
+		w.WriteHeader(http.StatusNoContent)
 
 		return
 	}

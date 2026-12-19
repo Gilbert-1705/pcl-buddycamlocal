@@ -14,7 +14,7 @@ BuddyCam Local that fills in `camera.conf` for a camera's SD card:
 
 Everything on that page happens in the browser; nothing typed there is sent
 to the server or saved. Since 0.2.0 it also fills in the Connect Local link
-(`pcl_url`, `pcl_token`, `pcl_pin`).
+(`pcl_url`, `pcl_pin`, and the time server, prefilled and to be confirmed).
 
 **Cameras page (since 0.2.0, needs firmware 0.2.0).** Cameras that report to
 Connect Local, with pairing (six-digit code drawn into the camera's

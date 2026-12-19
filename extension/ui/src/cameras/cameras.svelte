@@ -30,6 +30,7 @@
   } from '../api';
   import { newPassword, sizes } from '../conf';
   import { heldHost } from '../host';
+  import Wizard from './wizard.svelte';
 
   const host = heldHost();
   const t = host.t;
@@ -44,6 +45,17 @@
   let draft = $state<Draft>({});
   let changePassword = $state(false);
   let confirm = $state('');
+  let wizardOpen = $state(false);
+  // With no camera yet, the assistant is the page; it stays open when the
+  // first camera turns up, until it is closed.
+  let opened = false;
+  $effect(() => {
+    if (!opened && cameras !== undefined) {
+      opened = true;
+      if (cameras.length === 0) wizardOpen = true;
+    }
+  });
+  const showWizard = $derived(wizardOpen);
 
   const explain = (error: unknown): string => {
     if (error instanceof Refused) {
@@ -121,8 +133,12 @@
   <div class="flex max-w-3xl flex-col gap-section-gap p-panel-padding-mobile @lg/pane:p-panel-padding">
     {#if cameras === undefined}
       <p class="text-body text-muted-foreground">{t('cameras.loading')}</p>
-    {:else if cameras.length === 0}
-      <p class="text-body text-muted-foreground">{t('cameras.none')}</p>
+    {:else if showWizard}
+      <Wizard {cameras} onclose={() => (wizardOpen = false)} onpaired={() => void load()} />
+    {:else}
+      <div>
+        <Button onclick={() => (wizardOpen = true)}>{t('wizard.open')}</Button>
+      </div>
     {/if}
 
     {#each cameras ?? [] as c (c.id)}
@@ -132,6 +148,8 @@
           <span class="text-caption text-muted-foreground">{c.id}</span>
           {#if c.live?.online}
             <Badge variant="success">{t('status.online')}</Badge>
+          {:else if c.pairing.state === 'pending'}
+            <Badge variant="secondary">{t('status.asking', { at: when(c.last_seen) })}</Badge>
           {:else}
             <Badge variant="secondary">{t('status.offline', { at: when(c.last_seen) })}</Badge>
           {/if}
@@ -140,6 +158,13 @@
         {#if c.pairing.state !== 'paired'}
           {#if c.pairing.state === 'pending'}
             <p class="text-body">{t('pair.howto')}</p>
+            {#if c.address}
+              <p class="text-body">
+                <a class="underline" href={`http://${c.address}/still`} target="_blank" rel="noopener noreferrer">
+                  {t('wizard.s4.open', { address: c.address })}
+                </a>
+              </p>
+            {/if}
             <div class="flex max-w-xs gap-2">
               <div class="min-w-0 flex-1">
                 <Input
@@ -170,7 +195,7 @@
               <dt class="text-muted-foreground">{t('status.uptime')}</dt><dd>{uptime(c.live.uptime_s)}</dd>
               <dt class="text-muted-foreground">{t('status.fps')}</dt><dd>{c.live.fps.toFixed(1)}</dd>
               <dt class="text-muted-foreground">{t('status.memory')}</dt><dd>{(c.live.mem_available_kb / 1024).toFixed(1)} MB</dd>
-              <dt class="text-muted-foreground">{t('status.wifi')}</dt><dd>{c.live.rssi_dbm} dBm</dd>
+              <dt class="text-muted-foreground">{t('status.wifi')}</dt><dd>{c.live.rssi_dbm < 0 ? `${c.live.rssi_dbm} dBm` : c.live.rssi_dbm}</dd>
               <dt class="text-muted-foreground">{t('status.address')}</dt><dd>{c.live.ip}</dd>
               <dt class="text-muted-foreground">{t('status.pictures')}</dt><dd>{c.live.pictures}</dd>
               <dt class="text-muted-foreground">{t('status.size')}</dt><dd>{c.live.width} × {c.live.height}</dd>

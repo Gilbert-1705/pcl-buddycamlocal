@@ -6,13 +6,14 @@ Lokale Firmware für die Buddy3D-Druckerkamera, verwaltet aus
 Prusa Connect Local. Die Kamera spricht nur mit deinem eigenen Netz: keine
 Hersteller-App, keine Cloud.
 
-> **Stand: frühe Entwicklung (0.2.0, privat).** Die Firmware liefert
-> JPEG-Bilder über HTTP mit Passwort (0.1.2 läuft auf einer Kamera mit 30
-> Bildern pro Sekunde). 0.2.0 meldet die Kamera an Connect Local: Kopplung
-> mit einem Code im Bild, Status, Einstellungen, Logs und Neustart aus dem
-> Tab „Cameras“. Ende zu Ende gegen ein Connect Local auf einem Rechner
-> getestet, **noch nicht auf einer Kamera**. Signierte Updates folgen (siehe
-> [Fahrplan](#fahrplan)).
+> **Stand: frühe Entwicklung (0.2.1, privat).** Die Firmware liefert
+> JPEG-Bilder über HTTP mit Passwort und meldet sich bei Connect Local:
+> Kopplung mit einem Code im Bild, Status, Einstellungen, Logs und Neustart
+> aus dem Tab „Cameras“. 0.2.0 lief damit auf einer Kamera; 0.2.1 verzichtet
+> auf das API-Token, bringt einen Assistenten zum Hinzufügen einer Kamera
+> und behebt, was dieser Test gezeigt hat; Ende zu Ende auf einem Rechner
+> getestet, **noch nicht auf einer Kamera**. Signierte Updates folgen
+> (siehe [Fahrplan](#fahrplan)).
 
 ## So funktioniert es
 
@@ -52,17 +53,22 @@ Herunterladen an und zeigt die Bildadresse für Zeitraffer und Bed Guard. Diese
 Seite läuft ganz im Browser: nichts, was dort eingetippt wird, wird gesendet
 oder gespeichert.
 
-Mit `pcl_url`, `pcl_token` und `pcl_pin` in `camera.conf` (Firmware 0.2.0)
-meldet sich die Kamera alle 10 Sekunden über geprüftes TLS bei Connect
-Local. Der Tab **Cameras** listet sie; gekoppelt wird mit dem sechsstelligen
-Code, der in ihr Bild eingeblendet ist. Danach kann die Person, die sie
+Mit `pcl_url` und `pcl_pin` in `camera.conf` (Firmware 0.2.1) meldet sich die
+Kamera alle 10 Sekunden über geprüftes TLS bei Connect Local; ein API-Token
+ist nicht nötig. Der Tab **Cameras** listet sie, sein Assistent („Kamera
+hinzufügen“) führt durch Einstellungsdatei, Netzwerk, Start, Bild und Code:
+Gekoppelt wird mit dem sechsstelligen Code, der in ihr Bild eingeblendet
+ist. Danach kann die Person, die sie
 gekoppelt hat, die Bildeinstellungen ändern, sie neu starten oder
 entkoppeln; alle mit Zugang sehen ihren Status und können die Logs holen.
 Die Kamera ruft immer selbst an; auf ihr lauscht nichts für die Verwaltung.
 Protokoll: [docs/device-api.md](docs/device-api.md).
 
 Connect Local braucht dafür einen Datensatz-Speicher (`resources.db`, z. B.
-SQLite), wie andere Erweiterungen, die Daten ablegen.
+SQLite), wie andere Erweiterungen, die Daten ablegen. Bei der Installation
+die drei öffentlichen Routen der Erweiterung freigeben (`/device/v1/hello`,
+`state`, `log`): Die Kameras haben kein Konto und weisen sich mit dem
+Schlüssel aus, mit dem sie gekoppelt wurden.
 
 ## Installation
 
@@ -106,8 +112,12 @@ nutzt `camd` die Rockchip-Bibliotheken der Kamera selbst.
 - Connect Local wird nur über TLS mit festgelegtem Zertifikat oder deiner CA
   erreicht; aus dem Netz lassen sich nur Bildeinstellungen ändern, WLAN und
   Netz bleiben auf der Karte.
-- Auch das Token für Connect Local liegt auf der Karte. Leg eins nur für
-  die Kameras an, Bereich operate, und erneuere es vor dem Ablauf.
+- Der Schlüssel der Kamera liegt auf der Karte. Geht die Karte verloren:
+  Kamera auf der Seite entkoppeln, dann ist der Schlüssel darauf wertlos.
+- Die Routen der Kameras in Connect Local sind öffentlich (ohne Konto). Vor
+  der Kopplung können sie nur um Kopplung bitten, höchstens 8 Kameras
+  gleichzeitig, und von ihnen wird nichts gespeichert. Connect Local gehört
+  ins eigene Netz.
 - Details: [docs/security-notes.md](docs/security-notes.md).
 
 ## Fahrplan

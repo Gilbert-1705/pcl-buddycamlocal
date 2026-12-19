@@ -547,15 +547,14 @@ static int call(const char *what, const char *body, size_t bodylen, char *ans, s
 	if (!t)
 		return -1;
 	n = snprintf(head, sizeof(head),
-		     "POST " API "%s HTTP/1.1\r\nHost: %s\r\nAuthorization: Bearer %s\r\n"
+		     "POST " API "%s HTTP/1.1\r\nHost: %s\r\n"
 		     "Content-Type: application/json\r\nContent-Length: %zu\r\nConnection: close\r\n"
 		     "User-Agent: pcl-buddycamlocal/" BCL_VERSION "\r\n\r\n",
-		     what, authority, cfg.pcl_token, bodylen);
+		     what, authority, bodylen);
 	if (n <= 0 || n >= (int)sizeof(head) || tls_write(t, head, (size_t)n) || tls_write(t, body, bodylen)) {
 		tls_close(t);
 		return -1;
 	}
-	memset(head, 0, sizeof(head)); /* held the token */
 	for (;;) {
 		long r;
 		if (got + 1 >= anscap) {
@@ -595,6 +594,29 @@ static void problem_code(const char *body, size_t len, char *out, size_t cap, in
 		*new_code = jr_true(&r, jr_find(&r, "new_code"));
 }
 
+/* The camera's IPv4 address on wlan0 into ip ("" without one). Returns 1
+ * with an address, 0 while wlan0 has none yet, -1 if there is no wlan0 (on a
+ * test machine): then nothing waits for it. */
+static int own_ip(char *ip, size_t cap)
+{
+	int s = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0), rc = 0;
+
+	ip[0] = '\0';
+	if (s < 0)
+		return 0;
+	struct ifreq ifr;
+	memset(&ifr, 0, sizeof(ifr));
+	snprintf(ifr.ifr_name, sizeof(ifr.ifr_name), "%s", "wlan0");
+	if (ioctl(s, SIOCGIFADDR, &ifr) == 0) {
+		inet_ntop(AF_INET, &((struct sockaddr_in *)&ifr.ifr_addr)->sin_addr, ip, (socklen_t)cap);
+		rc = 1;
+	} else if (errno == ENODEV) {
+		rc = -1;
+	}
+	close(s);
+	return rc;
+}
+
 static void read_status(struct jw *w)
 {
 	char line[256];
@@ -617,23 +639,22 @@ static void read_status(struct jw *w)
 		fclose(f);
 	}
 	if ((f = fopen("/proc/net/wireless", "r"))) {
+		static int said_wireless;
 		while (fgets(line, sizeof(line), f)) {
 			char *p = strstr(line, "wlan0:");
 			double link, level;
 			if (p && sscanf(p + 6, " %*s %lf %lf", &link, &level) == 2)
 				rssi = (long)level;
+			if (p && !said_wireless) {
+				/* once, to learn how this driver reports the signal */
+				line[strcspn(line, "\n")] = '\0';
+				LOG("wifi: /proc/net/wireless: %s", p);
+				said_wireless = 1;
+			}
 		}
 		fclose(f);
 	}
-	int s = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
-	if (s >= 0) {
-		struct ifreq ifr;
-		memset(&ifr, 0, sizeof(ifr));
-		snprintf(ifr.ifr_name, sizeof(ifr.ifr_name), "%s", "wlan0");
-		if (ioctl(s, SIOCGIFADDR, &ifr) == 0)
-			inet_ntop(AF_INET, &((struct sockaddr_in *)&ifr.ifr_addr)->sin_addr, ip, sizeof(ip));
-		close(s);
-	}
+	own_ip(ip, sizeof(ip));
 	clock_gettime(CLOCK_MONOTONIC, &now);
 	unsigned long long frames = camera_frames();
 	double dt = (double)(now.tv_sec - last_at.tv_sec) + (double)(now.tv_nsec - last_at.tv_nsec) / 1e9;
@@ -757,6 +778,13 @@ static void *loop(void *arg)
 	while (!atomic_load(&stopping) && !atomic_load(&exit_code)) {
 		struct jw w;
 		int status, fresh_code;
+		char ip[INET_ADDRSTRLEN];
+
+		/* nothing to try before the network is up */
+		if (own_ip(ip, sizeof(ip)) == 0) {
+			usleep(1000 * 1000);
+			continue;
+		}
 
 		jw_init(&w, body, sizeof(body));
 		jw_open(&w);
@@ -769,6 +797,7 @@ static void *loop(void *arg)
 			if (code[0])
 				jw_str(&w, "pair_code", code);
 			jw_str(&w, "firmware", BCL_VERSION);
+			jw_str(&w, "ip", ip);
 		} else {
 			read_status(&w);
 		}
@@ -794,6 +823,7 @@ static void *loop(void *arg)
 				code[0] = '\0';
 				camera_set_overlay(NULL);
 				LOG("pcl: connected to Connect Local as %s", id.camera);
+				wait = 0; /* status at once, so the page shows it online */
 			}
 			if (jr_parse(&r, tokens, abody, alen)) {
 				ERR("pcl: answer is not JSON");
@@ -844,8 +874,10 @@ static void *loop(void *arg)
 				ERR("pcl: refused (403 %s)", pcode);
 				wait = 60;
 			}
-		} else if (status == 401) {
-			ERR("pcl: pcl_token refused (401)");
+		} else if (status == 401 || status == 404) {
+			/* the module is missing, or its device routes are not approved as public */
+			ERR("pcl: %d from Connect Local: is BuddyCam Local 0.2.1 or later installed, with its public routes approved?",
+			    status);
 			wait = 60;
 		} else if (status > 0) {
 			problem_code(abody, alen, pcode, sizeof(pcode), &fresh_code);
@@ -867,10 +899,8 @@ int pcl_start(void)
 
 	if (!cfg.pcl_url[0])
 		return 0;
-	if (!cfg.pcl_token[0]) {
-		ERR("pcl: pcl_url without pcl_token; not reporting");
-		return -1;
-	}
+	if (cfg.pcl_token[0])
+		LOG("pcl: pcl_token is not used any more (the pairing is enough); you can remove it and revoke the token");
 	if (pcl_split_url(cfg.pcl_url, host, sizeof(host), port, sizeof(port))) {
 		ERR("pcl: pcl_url not usable");
 		return -1;

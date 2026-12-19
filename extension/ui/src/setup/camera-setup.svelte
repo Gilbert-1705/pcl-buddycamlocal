@@ -341,7 +341,7 @@
       {/snippet}
     </SettingsRow>
     {#if reports}
-      {#each [['pcl_url', 'pcl.url', 'url'], ['pcl_token', 'pcl.token', 'text'], ['pcl_pin', 'pcl.pin', 'text']] as const as [key, name, mode] (key)}
+      {#each [['pcl_url', 'pcl.url', 'url'], ['pcl_pin', 'pcl.pin', 'text']] as const as [key, name, mode] (key)}
         <SettingsRow id={key} label={t(`${name}.label`)} description={t(`${name}.help`)}>
           {#snippet control()}
             <div class="flex flex-col gap-1">

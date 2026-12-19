@@ -5,8 +5,37 @@ All notable changes to this project are documented here. Versions follow
 
 ## [Unreleased]
 
+## [0.2.1] - not released
+
 ### Changed
-- Camera setup prefills the time server with `pool.ntp.org`. The file is only made once the box "Use this time server" is ticked or another server is entered; without one, a note says what goes wrong (log times, CA certificate dates).
+- **No API token any more.** The cameras' three routes are public in Connect
+  Local (`routes.public`, approved at install); a camera proves itself with
+  the key it was paired with. Before pairing nothing about a camera is
+  stored: its request is kept in memory for ten minutes, at most 8 at a time
+  (`429 camera/TOO_MANY_UNPAIRED`), and the camera's record is made when a
+  signed-in person pairs it. Firmware 0.2.1 sends no `Authorization` header
+  and ignores `pcl_token` (with a note in the log); tokens made for 0.2.0
+  can be revoked. The setup page no longer asks for one.
+- Camera setup prefills the time server with `pool.ntp.org`; the file is
+  only made once "Use this time server" is ticked or another server is
+  entered. An empty server gets a note on what it costs. The card example
+  sets `pool.ntp.org` too.
+
+### Added
+- Assistant "Add a camera" on the Cameras tab: settings file, network
+  (firewall, DNS, time), start (waits for the camera), picture (link to the
+  camera's own address, which `hello` now carries) and code. Opens by itself
+  while no camera is known.
+- A camera asking to be paired shows "Waiting to be paired" and a link to
+  its picture (BC-04).
+
+### Fixed
+- Connecting to Connect Local gives up after 10 s instead of the system's
+  ~2 min, so a dropped packet no longer delays the next try (BC-05).
+- The client waits for an address on wlan0 before its first try (BC-06).
+- Right after pairing the camera reports its status at once.
+- The Wi-Fi signal is shown in dBm only when it is negative; the raw line of
+  `/proc/net/wireless` is logged once to learn this driver's format (BC-08).
 
 ## [0.2.0] - not released
 

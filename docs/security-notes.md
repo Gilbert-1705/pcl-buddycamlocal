@@ -28,12 +28,18 @@ requests and restarts travel in the answers to the camera's own requests.
 - **Constant-time comparison** of the credentials.
 - **Hardening of camd:** stack protector, `_FORTIFY_SOURCE=2`, full RELRO.
 - **Nothing in the camera's flash** is changed.
-- **Connect Local only over verified TLS.** The camera sends its token only
+- **Connect Local only over verified TLS.** The camera sends its key only
   to a server whose certificate matches `pcl_pin` (SHA-256) or chains to
   `buddycam/pcl-ca.pem`. There is no switch to skip the check.
-- **Paired, not just tokened.** The API token (scope `operate`, made for
-  the cameras) only lets a camera ask to be paired. A person pairs it with a
-  code that only someone who sees the camera's picture can read. The module
+- **Paired, no token (since 0.2.1).** The cameras' three routes are public
+  in Connect Local (approved at install): a camera has no account. Before
+  pairing it can only ask to be paired; the module keeps such a request in
+  memory for ten minutes, at most 8 at a time, and stores nothing about the
+  camera. A signed-in person pairs it with a code that only someone who sees
+  the camera's picture can read. After that every request must carry the
+  paired key. A token would only have kept strangers from asking; with
+  Connect Local inside the home network that is not worth a secret on the
+  card that expires every year at the latest. The module
   keeps the SHA-256 of the camera's key, never the key; five wrong codes
   lock pairing for ten minutes.
 - **Remote settings are a short, checked list** (picture size, flip,
@@ -54,21 +60,25 @@ requests and restarts travel in the answers to the camera's own requests.
 - HTTP Basic over plain HTTP: the password is readable for anyone who can
   read the Wi-Fi traffic (WPA2 keeps outsiders out, not other devices on the
   same network). TLS on the camera is planned together with pairing.
-- `camera.conf` holds the Wi-Fi and picture passwords and the Connect
-  Local token in plain text on the FAT card. Whoever has the card can pair
-  nothing with it (pairing needs the code in the picture), but can call the
-  module's device API as a not-yet-paired camera.
+- `camera.conf` holds the Wi-Fi and picture passwords in plain text on the
+  FAT card.
+- Anyone who reaches Connect Local can ask to be paired as a camera. That
+  pairs nothing (a person has to enter the code from the picture), but
+  fills the list on the page with up to 8 requests for ten minutes. Keep
+  Connect Local off the internet, or block `/api/v1/modules/…pcl-buddycamlocal/device/`
+  at your reverse proxy for outside addresses.
+- Somebody who sends requests with a waiting camera's id can replace its
+  pairing request; the code entered from the real picture then does not
+  match and pairing fails until the camera asks again (10 s). Nothing is
+  paired to the wrong key unless the code from that camera's picture is
+  known.
 - Logs fetched from the camera are kept by the module for 24 hours and are
   visible to every operator of Connect Local.
 - The camera's key (`buddycam/pcl-id`) and a picture password set from the
   page (`buddycam/remote.conf`) are in plain text on the card, like
   `camera.conf`.
-- Connect Local tokens expire (90 days by default, at most 365). The camera
-  then stops reporting and logs `pcl_token refused (401)`; it keeps serving
-  pictures.
-- Connecting does not time out on its own: a server that does not answer
-  the TCP handshake holds the client for the system's connect time limit
-  (pictures are not affected).
+- Connecting gives up after 10 seconds; the camera then tries again after
+  30 seconds (pictures are not affected).
 - Mbed TLS must be kept current by hand (pinned commit in
   `scripts/fetch-deps.sh`); Dependabot does not see it.
 - `camd` runs as root, like every process on the camera; the stock system

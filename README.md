@@ -6,12 +6,13 @@ Local firmware for the Buddy3D printer camera, to be managed from
 Prusa Connect Local. The camera talks to nothing but your own network: no
 vendor app, no cloud.
 
-> **Status: early development (0.2.0, private).** The firmware serves JPEG
-> pictures over HTTP with a password (0.1.2 runs on a camera at 30 frames
-> per second). 0.2.0 adds reporting to Connect Local: pairing with a code in
-> the picture, status, settings, logs and restart from a Cameras tab. Tested
-> end to end against a Connect Local on one machine, **not yet on a
-> camera**. Signed updates come later (see [Roadmap](#roadmap)).
+> **Status: early development (0.2.1, private).** The firmware serves JPEG
+> pictures over HTTP with a password and reports to Connect Local: pairing
+> with a code in the picture, status, settings, logs and restart from a
+> Cameras tab. 0.2.0 ran all of this on a camera; 0.2.1 drops the API token,
+> adds an assistant for adding a camera and fixes what that test showed,
+> tested end to end on one machine, **not yet on a camera**. Signed updates
+> come later (see [Roadmap](#roadmap)).
 
 ## How it works
 
@@ -50,16 +51,20 @@ picture password, offers the file for download and shows the picture address
 for Timelapse and Bed Guard. That page runs entirely in the browser: nothing
 typed there is sent or stored.
 
-With `pcl_url`, `pcl_token` and `pcl_pin` in `camera.conf` (firmware 0.2.0)
-the camera reports to Connect Local every 10 seconds over verified TLS. The
-**Cameras** tab lists it; you pair it with the six-digit code drawn into its
-picture. Then the person who paired it can change its picture settings,
+With `pcl_url` and `pcl_pin` in `camera.conf` (firmware 0.2.1) the camera
+reports to Connect Local every 10 seconds over verified TLS; no API token is
+needed. The **Cameras** tab lists it, and its assistant ("Add a camera")
+walks through settings file, network, start, picture and code: you pair the
+camera with the six-digit code drawn into its picture. Then the person who paired it can change its picture settings,
 restart it or unpair it, and anyone with access can see its status and fetch
 its logs. The camera always calls in; nothing on it listens for management.
 Protocol: [docs/device-api.md](docs/device-api.md).
 
 Connect Local needs a record backend for this (`resources.db`, for example
-SQLite), as for other extensions that keep data.
+SQLite), as for other extensions that keep data. At install, approve the
+extension's three public routes (`/device/v1/hello`, `state`, `log`): the
+cameras have no account and prove themselves with the key they were paired
+with.
 
 ## Install
 
@@ -107,8 +112,12 @@ pinned commit into `firmware/.sdk/` (not part of this repository). At run time
 - Connect Local is reached only over TLS with a pinned certificate or your
   CA; settings from the network are limited to picture settings, so Wi-Fi
   and network stay on the card.
-- The Connect Local token is on the card too. Make one for the cameras
-  only, with scope operate, and renew it before it expires.
+- The camera's key is on the card. Lose the card: unpair the camera on the
+  page, and the key on it is worth nothing.
+- The cameras' routes in Connect Local are public (they need no account).
+  Before pairing they can only ask to be paired, at most 8 cameras at a
+  time, and nothing about them is stored. Keep Connect Local inside your
+  network.
 - Details: [docs/security-notes.md](docs/security-notes.md).
 
 ## Roadmap

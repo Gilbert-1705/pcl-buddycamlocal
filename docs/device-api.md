@@ -14,15 +14,23 @@ The camera always asks; Connect Local never connects to the camera. Status,
 settings, log requests and restarts travel in the answers to the camera's
 regular `state` call. Nothing on the camera listens for management.
 
-Every request carries `Authorization: Bearer <token>`, a PCL API token of
-scope `operate`, made for the cameras only. Every body names the `camera` and
-carries its `key`: 64 lower-case hex digits the camera made at random and
-keeps on its card, paired once on the page. Bodies are JSON, at most 1 MiB.
-Errors are RFC 9457 problem+json with a stable `code`.
+The three device routes are public (`routes.public` in module.yaml, approved
+by the operator at install): a camera has no account and needs no token.
+Every body names the `camera` and carries its `key`: 64 lower-case hex digits
+the camera made at random and keeps on its card. Before pairing, a request
+can only ask to be paired; nothing about such a camera is stored, it is kept
+in memory for ten minutes, at most 8 cameras at a time (`429
+camera/TOO_MANY_UNPAIRED` beyond). After pairing, every request must carry
+the paired key. Bodies are JSON, at most 1 MiB. Errors are RFC 9457
+problem+json with a stable `code`.
+
+Since 0.2.1. Up to 0.2.0 the camera also sent a PCL API token (`pcl_token`);
+firmware 0.2.1 ignores that key, and tokens made for the cameras can be
+revoked.
 
 ## Trust
 
-The camera sends the token only over `https://` to a server it trusts:
+The camera sends its key only over `https://` to a server it trusts:
 either the SHA-256 of the server certificate in `pcl_pin` (camera.conf), or
 a CA certificate in `buddycam/pcl-ca.pem` on the card (chain and host name
 are checked). There is no "do not check" mode. Without either, the camera
@@ -35,8 +43,10 @@ As in pcl-spool-station: the module keeps only the key's SHA-256
 
 1. Every `hello` carries the camera's `key` and a 6-digit `pair_code` (a
    paired camera sends one too, in case the module has forgotten the
-   pairing). A camera that is not paired It draws the code into its pictures (`/still`), so a person
-   who can see the camera's picture can pair it. The answer is
+   pairing). It also sends its own IPv4 address (`ip`), which the page uses
+   for a link to the picture. A camera that is not paired draws the code
+   into its pictures (`/still`), so a person who can see the camera's
+   picture can pair it. The answer is
    `403 camera/PAIRING_REQUIRED`; the request is kept for ten minutes.
 2. A person enters the code on the page (`POST /cameras/{id}/pair`
    `{"code":"482913"}`).
@@ -125,7 +135,7 @@ upload per camera for the page, at most 64 KiB each, and drops it after a day.
 - One TLS connection per request (`Connection: close`), TLS 1.2 with ECDHE
   and AES-GCM or ChaCha20-Poly1305 (the suites Connect Local offers), 10 s
   read limit. On errors the camera tries again after 30 s, after a refused
-  token or key after 60 s.
+  key after 60 s.
 
 ## Settings the page may change
 

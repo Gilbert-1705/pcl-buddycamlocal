@@ -92,6 +92,8 @@ export interface Camera {
   password_pending: boolean;
   password_set_at?: string;
   live: Status | null;
+  /** Own address of a camera asking to be paired, for the link to its picture. */
+  address?: string;
   pairing: Pairing;
   log_asked: boolean;
   log?: { at: string; boot: string; camd: string };

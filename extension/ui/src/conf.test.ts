@@ -15,7 +15,6 @@ const valid = () => ({
   still_password: 'correct horse battery',
   ntp_ok: true,
   pcl_url: 'https://pcl.example:8443',
-  pcl_token: 'pcl_EXAMPLEnotAREALtoken_000',
   pcl_pin: '00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF',
 });
 
@@ -85,15 +84,16 @@ test('new passwords are long, valid and differ', () => {
 test('Connect Local', () => {
   const file = render(valid())!;
   assert.match(file, /^pcl_pin="00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"$/m);
-  // Off: no pcl_ line at all, token and pin not checked.
-  const off = { ...valid(), pcl_url: '', pcl_token: 'x', pcl_pin: 'y' };
+  // Off: no pcl_ line at all, pin not checked.
+  const off = { ...valid(), pcl_url: '', pcl_pin: 'y' };
   assert.deepEqual(check(off), {});
   assert.doesNotMatch(render(off)!, /^pcl_/m);
   // Without a pin the camera needs pcl-ca.pem on the card.
   assert.doesNotMatch(render({ ...valid(), pcl_pin: '' })!, /^pcl_pin/m);
   for (const url of ['http://pcl.example', 'https://pcl.example/api', 'https://a@pcl.example', 'https://pcl.example:70000'])
     assert.ok(check({ ...valid(), pcl_url: url }).pcl_url, url);
-  assert.ok(check({ ...valid(), pcl_token: 'not-a-token' }).pcl_token);
+  // No token since 0.2.1: the camera proves itself with its paired key.
+  assert.doesNotMatch(render(valid())!, /pcl_token/);
   assert.ok(check({ ...valid(), pcl_pin: 'abcd' }).pcl_pin);
   assert.equal(pclUrlFrom('https://pcl.example:8443'), 'https://pcl.example:8443');
   assert.equal(pclUrlFrom('http://localhost:8080'), '');

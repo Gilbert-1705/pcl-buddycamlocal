@@ -6,17 +6,20 @@
 # settings, logs, restart) and fills in camera.conf for a camera's SD card.
 #
 # The cameras ask, the module answers: it makes no connection of its own
-# (no egress, no ports).
+# (no egress, no ports). The cameras' three routes are public (approved at
+# install): a camera has no account. It proves itself with the key it was
+# paired with; before pairing it can only ask to be paired, and a signed-in
+# person decides with the code in its picture.
 #
 # Install (see README.md):
-#   prusa-connect module add github.com/gilbert-1705/pcl-buddycamlocal@0.2.0 -from <release> -approve
+#   prusa-connect module add github.com/gilbert-1705/pcl-buddycamlocal@0.2.1 -from <release> -approve
 
 name: buddycamlocal
 title: BuddyCam Local
 summary: Manages Buddy3D cameras running the BuddyCam Local firmware. Pairs them with Connect Local, shows their status and logs, changes their settings and restarts them, and fills in the settings file for a camera's SD card.
 codeowner: Gilbert-1705
 kind: sink
-version: 0.2.0
+version: 0.2.1
 license: MIT
 contract_major: 1
 openapi: openapi.json
@@ -36,6 +39,15 @@ require:
   core-state.put: "*"
   core-state.list: "*"
   core-state.delete: "*"
+
+routes:
+  public:
+    - method: POST
+      path: /device/v1/hello
+    - method: POST
+      path: /device/v1/state
+    - method: POST
+      path: /device/v1/log
 
 ui:
   entry: ui/index.js

@@ -22,6 +22,7 @@ const (
 	CodeBadSetting       = "camera/BAD_SETTING"
 	CodeOffline          = "camera/OFFLINE"
 	CodeStoreUnavailable = "camera/STORE_UNAVAILABLE"
+	CodeTooManyUnpaired  = "camera/TOO_MANY_UNPAIRED"
 )
 
 // Problem is an RFC 9457 problem+json body.

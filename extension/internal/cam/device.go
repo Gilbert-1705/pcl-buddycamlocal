@@ -14,6 +14,7 @@ type helloIn struct {
 	Key         string `json:"key"`
 	PairCode    string `json:"pair_code"`
 	Firmware    string `json:"firmware"`
+	IP          string `json:"ip"` // its own address, for the page's link to the picture
 	SettingsRev int    `json:"settings_rev"`
 }
 
@@ -59,8 +60,19 @@ func (s *Service) hello(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		fresh := s.offerPairing(in.Camera, in.Key, in.PairCode)
-		s.noteCamera(r.Context(), in.Camera, in.Firmware)
+		address := in.IP
+		if !ipv4.MatchString(address) {
+			address = ""
+		}
+
+		fresh, ok := s.offerPairing(in.Camera, in.Key, in.PairCode, in.Firmware, address)
+		if !ok {
+			problem(w, http.StatusTooManyRequests, CodeTooManyUnpaired, "Too many cameras are asking to be paired",
+				"Pair or forget one on the page, or wait ten minutes.", nil)
+
+			return
+		}
+
 		problem(w, http.StatusForbidden, CodePairingRequired, "The camera is not paired",
 			"Enter the code in the camera's picture on the page.", map[string]any{"new_code": !fresh})
 
