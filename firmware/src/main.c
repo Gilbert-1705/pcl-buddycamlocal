@@ -53,8 +53,6 @@ int main(int argc, char **argv)
 	const char *conf = NULL, *problem;
 	int c, check_only = 0, serving = 0, rc = 1;
 
-	setvbuf(stdout, NULL, _IOLBF, 0);
-	setvbuf(stderr, NULL, _IOLBF, 0);
 	config_defaults(&cfg);
 
 	while ((c = getopt(argc, argv, "c:th")) != -1) {

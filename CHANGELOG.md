@@ -5,6 +5,20 @@ All notable changes to this project are documented here. Versions follow
 
 ## [Unreleased]
 
+## [0.1.1] - not released
+
+### Fixed
+- camd's own log lines were missing from camd.log on the camera: stdout
+  to a file stayed fully buffered. Every line is now written with one
+  write(), from any thread.
+- Pictures with a strong colour cast (white looked cyan) on the first test
+  on a camera. Likely cause: nothing took the VI channel's frames between
+  requests, so the ISP pipeline and with it auto white balance and exposure
+  stood still. A thread now takes every frame and hands one to the encoder
+  on request; the frame rate is logged after one minute and then hourly.
+- The ISP is set to the IQ file's daylight tuning (scene normal/day) and
+  auto white balance at start; both are logged.
+
 ## [0.1.0] - not released
 
 ### Added

@@ -6,8 +6,12 @@
  * Luckfox Pico SDK headers (Apache-2.0). */
 #include "camera.h"
 
+#include <pthread.h>
+#include <stdatomic.h>
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include <rk_aiq_user_api2_imgproc.h>
 #include <rk_aiq_user_api2_sysctl.h>
@@ -27,6 +31,21 @@ static struct {
 	rk_aiq_sys_ctx_t *aiq;
 	int sys, dev, chn, jpeg;
 } st;
+
+/* The frame pump. The VI channel is bound to nothing, so unless somebody
+ * takes its frames, the ISP pipeline stops after its two buffers and auto
+ * exposure and white balance stop with it. A thread therefore takes every
+ * frame and gives it straight back, and hands one to the encoder when a
+ * picture is asked for. */
+static pthread_t pump;
+static int pump_running;
+static atomic_bool pump_stop;
+static pthread_mutex_t pump_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t pump_cond = PTHREAD_COND_INITIALIZER;
+static int want;                    /* a picture is waiting for a frame */
+static int have;                    /* handed over, not yet taken */
+static VIDEO_FRAME_INFO_S handed;
+static atomic_ullong frames;        /* frames seen, for the log */
 
 static XCamReturn on_isp_error(rk_aiq_err_msg_t *msg)
 {
@@ -56,6 +75,20 @@ static int isp_up(void)
 	}
 	if (cfg.flip)
 		rk_aiq_uapi2_setMirrorFlip(st.aiq, cfg.flip & 1, (cfg.flip & 2) >> 1, 3);
+
+	/* Colour tuning for daylight: scene "normal", sub-scene "day" of the
+	 * sensor's IQ file ("gray" is the black-and-white night tuning). */
+	int ret = rk_aiq_uapi2_sysctl_switch_scene(st.aiq, "normal", "day");
+	if (ret)
+		ERR("isp: scene normal/day not set (%d)", ret);
+	else
+		LOG("isp: scene normal/day");
+
+	opMode_t wb = OP_INVAL;
+	if (rk_aiq_uapi2_getWBMode(st.aiq, &wb) == XCAM_RETURN_NO_ERROR && wb != OP_AUTO) {
+		LOG("isp: white balance was mode %d, switching to auto", (int)wb);
+		rk_aiq_uapi2_setWBMode(st.aiq, OP_AUTO);
+	}
 	return 0;
 }
 
@@ -146,15 +179,71 @@ static int jpeg_up(void)
 	return 0;
 }
 
-/* One fresh frame from VI. The queue may hold a frame from long ago (nobody
- * asked for a while): drop it and wait for the next one. */
-static int fresh_frame(VIDEO_FRAME_INFO_S *frame)
+static void *pump_loop(void *arg)
 {
-	memset(frame, 0, sizeof(*frame));
-	if (RK_MPI_VI_GetChnFrame(PIPE, CHN, frame, 0) == RK_SUCCESS)
-		RK_MPI_VI_ReleaseChnFrame(PIPE, CHN, frame);
-	memset(frame, 0, sizeof(*frame));
-	return RK_MPI_VI_GetChnFrame(PIPE, CHN, frame, FRAME_WAIT_MS);
+	uint64_t since = now_us();
+	unsigned long long counted = 0;
+	int first = 1;
+
+	(void)arg;
+	while (!atomic_load(&pump_stop)) {
+		/* the frame rate in the log: after one minute, then every hour */
+		uint64_t t = now_us();
+		if (t - since >= (first ? 60u : 3600u) * 1000000ull) {
+			unsigned long long n = atomic_load(&frames);
+			LOG("camera: %.1f frames/s", (double)(n - counted) * 1e6 / (double)(t - since));
+			counted = n;
+			since = t;
+			first = 0;
+		}
+		VIDEO_FRAME_INFO_S f;
+
+		memset(&f, 0, sizeof(f));
+		if (RK_MPI_VI_GetChnFrame(PIPE, CHN, &f, 200) != RK_SUCCESS)
+			continue;
+		atomic_fetch_add(&frames, 1);
+		pthread_mutex_lock(&pump_lock);
+		if (want && !have) {
+			handed = f;
+			have = 1;
+			want = 0;
+			pthread_cond_broadcast(&pump_cond);
+			pthread_mutex_unlock(&pump_lock);
+			continue;
+		}
+		pthread_mutex_unlock(&pump_lock);
+		RK_MPI_VI_ReleaseChnFrame(PIPE, CHN, &f);
+	}
+	return NULL;
+}
+
+/* The next frame from the pump, or -1 after FRAME_WAIT_MS. Only one caller
+ * at a time (picture.c encodes one picture at a time). */
+static int next_frame(VIDEO_FRAME_INFO_S *frame)
+{
+	struct timespec until;
+	int ok = -1;
+
+	clock_gettime(CLOCK_REALTIME, &until);
+	until.tv_sec += FRAME_WAIT_MS / 1000;
+	until.tv_nsec += (long)(FRAME_WAIT_MS % 1000) * 1000000L;
+	if (until.tv_nsec >= 1000000000L) {
+		until.tv_sec++;
+		until.tv_nsec -= 1000000000L;
+	}
+	pthread_mutex_lock(&pump_lock);
+	want = 1;
+	while (!have)
+		if (pthread_cond_timedwait(&pump_cond, &pump_lock, &until))
+			break;
+	if (have) {
+		*frame = handed;
+		have = 0;
+		ok = 0;
+	}
+	want = 0;
+	pthread_mutex_unlock(&pump_lock);
+	return ok;
 }
 
 static struct picture *encode_one(void)
@@ -166,8 +255,8 @@ static struct picture *encode_one(void)
 	uint64_t t0 = now_us(), taken;
 	RK_S32 ret;
 
-	if ((ret = fresh_frame(&frame))) {
-		ERR("jpeg: no frame 0x%x", ret);
+	if (next_frame(&frame)) {
+		ERR("jpeg: no frame within %d ms (frames so far: %llu)", FRAME_WAIT_MS, atomic_load(&frames));
 		return NULL;
 	}
 	taken = now_us();
@@ -210,6 +299,16 @@ int camera_start(void)
 	st.sys = 1;
 	if (isp_up() || vi_up() || jpeg_up())
 		return -1;
+	atomic_store(&pump_stop, false);
+	pthread_attr_t attr;
+	pthread_attr_init(&attr);
+	pthread_attr_setstacksize(&attr, 128 * 1024);
+	pump_running = !pthread_create(&pump, &attr, pump_loop, NULL);
+	pthread_attr_destroy(&attr);
+	if (!pump_running) {
+		ERR("camera: frame thread");
+		return -1;
+	}
 	picture_setup(encode_one, (unsigned)cfg.still_min_interval);
 	LOG("camera: %dx%d, JPEG quality %d", cfg.width, cfg.height, cfg.still_quality);
 	return 0;
@@ -219,6 +318,14 @@ void camera_stop(void)
 {
 	picture_setup(NULL, 0);
 	picture_reset();
+	atomic_store(&pump_stop, true);
+	if (pump_running)
+		pthread_join(pump, NULL);
+	pump_running = 0;
+	if (have) {
+		RK_MPI_VI_ReleaseChnFrame(PIPE, CHN, &handed);
+		have = 0;
+	}
 	if (st.jpeg) {
 		RK_MPI_VENC_StopRecvFrame(JPEG_CHN);
 		RK_MPI_VENC_DestroyChn(JPEG_CHN);

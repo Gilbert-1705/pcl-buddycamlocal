@@ -31,7 +31,7 @@ LDFLAGS  := -Wl,--gc-sections -Wl,--allow-shlib-undefined -Wl,-z,relro -Wl,-z,no
 	-Wl,-rpath,/oem/usr/lib:/usr/lib -L$(ROCKIT)/lib/lib32 -L$(AIQ)/lib
 LDLIBS   := -lrockit -lrkaiq -lpthread
 
-SRCS     := src/main.c src/config.c src/http.c src/picture.c src/camera.c src/server.c src/board.c
+SRCS     := src/main.c src/log.c src/config.c src/http.c src/picture.c src/camera.c src/server.c src/board.c
 HDRS     := $(wildcard src/*.h)
 CAMD     := $(BUILD)/camd
 
@@ -51,14 +51,14 @@ $(CAMD): $(SRCS) $(HDRS) | $(SDK)/.commit
 
 # Host tests: parser, authentication, picture sharing. Built with the host
 # compiler and sanitizers; no camera code is involved.
-TEST_SRCS := tests/test_main.c src/config.c src/http.c src/picture.c
+TEST_SRCS := tests/test_main.c src/log.c src/config.c src/http.c src/picture.c
 test:
 	@mkdir -p $(BUILD)
 	$(CC) -O1 -g -std=gnu11 $(WARN) -fsanitize=address,undefined -fno-omit-frame-pointer \
 		-Isrc -o $(BUILD)/tests $(TEST_SRCS) -lpthread
 	$(BUILD)/tests
 	$(CC) -O1 -g -std=gnu11 $(WARN) -fsanitize=address,undefined -fno-omit-frame-pointer \
-		-Isrc -o $(BUILD)/server_main tests/server_main.c src/server.c src/config.c src/http.c \
+		-Isrc -o $(BUILD)/server_main tests/server_main.c src/server.c src/log.c src/config.c src/http.c \
 		src/picture.c -lpthread
 	tests/server.sh $(BUILD)/server_main
 	tests/bootscript.sh
@@ -75,7 +75,7 @@ sdcard: $(CAMD)
 # check-conf FILE=camera.conf: camd's parser on a settings file
 check-conf:
 	@mkdir -p $(BUILD)
-	$(CC) -O1 -std=gnu11 $(WARN) -Isrc -o $(BUILD)/check_conf tests/check_conf.c src/config.c
+	$(CC) -O1 -std=gnu11 $(WARN) -Isrc -o $(BUILD)/check_conf tests/check_conf.c src/log.c src/config.c
 	$(BUILD)/check_conf $(FILE)
 
 print-sdk-commit:
