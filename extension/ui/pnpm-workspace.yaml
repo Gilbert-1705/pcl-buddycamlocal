@@ -1,3 +1,9 @@
+# trustPolicy (no-downgrade) is deliberately off, as in the other extensions:
+# current versions of parts of the toolchain (e.g. @types/node, undici-types)
+# lack a provenance attestation that older ones had, which blocks every
+# install. blockExoticSubdeps and minimumReleaseAge below still apply.
+# Re-test whenever CORE_COMMIT changes.
+# nosemgrep: package_managers.pnpm.pnpm-trust-policy.pnpm-trust-policy
 packages:
   - .
 

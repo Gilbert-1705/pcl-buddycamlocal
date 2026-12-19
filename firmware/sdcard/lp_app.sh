@@ -41,13 +41,14 @@ is_hostname() {
 }
 is_ipv4() {
     case $1 in *[!0-9.]*|.*|*.|*..*) return 1 ;; esac
-    # split on dots; only digits and dots are left, so no globbing
-    old_ifs=$IFS; IFS=.
-    # shellcheck disable=SC2086
-    set -- $1
-    IFS=$old_ifs
-    [ $# -eq 4 ] || return 1
-    for part; do [ "$part" -le 255 ] 2>/dev/null || return 1; done
+    rest=$1; parts=0
+    while [ -n "$rest" ]; do
+        part=${rest%%.*}
+        if [ "$part" = "$rest" ]; then rest=; else rest=${rest#*.}; fi
+        [ ${#part} -le 3 ] && [ "$part" -le 255 ] || return 1
+        parts=$((parts + 1))
+    done
+    [ $parts -eq 4 ]
 }
 is_server_name() {
     case $1 in ''|-*|*[!A-Za-z0-9.-]*) return 1 ;; esac
