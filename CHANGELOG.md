@@ -5,6 +5,20 @@ All notable changes to this project are documented here. Versions follow
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-20
+
+### Fixed
+- Wi-Fi signal: the camera's driver reports the level as 0–100 without the
+  dBm flag; camd now reports it as dBm (level − 100, as Realtek drivers
+  derive it). On my camera 43 became −57 dBm, the value the access point
+  showed.
+- Clock: if the clock is still unset 90 s after camd starts (ntpd did not
+  set it), camd asks `ntp_server` itself once a minute (SNTP, answer must
+  echo a random request stamp) and sets the clock. The log says whether
+  ntpd runs and why a question failed. Only while the clock is before 2025.
+
+The start script is unchanged: the update needs no restart of the camera.
+
 ## [0.3.1] - 2026-12-20
 
 First release meant to be installed as an update from the Cameras tab.

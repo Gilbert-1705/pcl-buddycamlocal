@@ -14,6 +14,7 @@
 
 #include "board.h"
 #include "camera.h"
+#include "clock.h"
 #include "config.h"
 #include "log.h"
 #include "pcl.h"
@@ -116,6 +117,7 @@ int main(int argc, char **argv)
 		board_status_led(1);
 
 	pcl_start();
+	clock_start();
 
 	rc = 0;
 	while (!atomic_load(&quit) && !pcl_exit_code())

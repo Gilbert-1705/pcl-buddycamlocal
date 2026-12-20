@@ -30,6 +30,9 @@ struct config {
 	char pcl_url[CFG_STR_MAX];   /* https://host[:port], no path */
 	char pcl_token[CFG_STR_MAX]; /* PCL API token, scope operate */
 	char pcl_pin[CFG_STR_MAX];   /* SHA-256 of the server certificate, 64 hex */
+
+	/* Read by the boot script; camd uses it only to check the clock (clock.c). */
+	char ntp_server[CFG_STR_MAX];
 };
 
 extern struct config cfg;

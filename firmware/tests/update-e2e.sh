@@ -39,7 +39,7 @@ cd "$here"
 build() { # version trial-seconds out
     ${CC:-cc} -O1 -g -std=gnu11 -DBCL_VERSION="\"$1\"" -DUPDATE_TRIAL_S="$2" \
         -I.deps/mbedtls/include -Isrc/third_party -I.deps/jsmn '-DMBEDTLS_CONFIG_FILE="bcl_mbedtls_config.h"' \
-        -Isrc -o "$3" tests/pcl_main.c src/pcl.c src/tls.c src/json.c src/config.c src/log.c src/update.c \
+        -Isrc -o "$3" tests/pcl_main.c src/pcl.c src/tls.c src/json.c src/config.c src/log.c src/update.c src/clock.c \
         src/update_parse.c build/host/libmbedtls.a -lpthread
 }
 build 0.2.2 180 "$work/old"

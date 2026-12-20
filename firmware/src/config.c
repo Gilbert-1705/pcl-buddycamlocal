@@ -180,6 +180,17 @@ int config_line(struct config *c, char *line, const char **why)
 		n -= 2;
 	}
 
+	/* The boot script checks ntp_server (is_server_name); camd keeps a copy
+	 * for its clock check if it fits, and stays quiet otherwise. */
+	if (!strcmp(key, "ntp_server")) {
+		const char *p = val;
+		if (n < CFG_STR_MAX && *val != '-')
+			for (; *p && (isalnum((unsigned char)*p) || *p == '.' || *p == '-'); p++)
+				;
+		if (n < CFG_STR_MAX && *val != '-' && !*p)
+			memcpy(c->ntp_server, val, n + 1);
+		return 1;
+	}
 	for (size_t i = 0; i < sizeof(boot_keys) / sizeof(boot_keys[0]); i++)
 		if (!strcmp(key, boot_keys[i]))
 			return 1;

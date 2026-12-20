@@ -15,6 +15,7 @@
 #include "overlay.h"
 #include "pcl.h"
 #include "update.h"
+#include "clock.h"
 
 const char *log_clock(void) { return "00:00:00"; }
 
@@ -454,6 +455,57 @@ static void test_update(void)
 	      !strcmp(msg, "pcl-buddycamlocal update v1\nversion=0.3.0\nsize=12\nsha256=ab\n"));
 }
 
+static void test_clock(void)
+{
+	uint8_t req[48], ans[48];
+	const uint64_t origin = 0x0123456789abcdefULL;
+	const char *why = "";
+	time_t t = 0;
+	struct config c;
+	char line[300];
+
+	sntp_request(req, origin);
+	CHECK(req[0] == 0x23 && req[40] == 0x01 && req[47] == 0xef);
+
+	/* 2026-12-20 08:00:00 UTC = 1797753600 + 2208988800 since 1900 */
+	const uint64_t secs = 1797753600ULL + 2208988800ULL;
+	memset(ans, 0, sizeof(ans));
+	ans[0] = 0x24; /* version 4, server */
+	ans[1] = 2;
+	memcpy(ans + 24, req + 40, 8);
+	for (int i = 0; i < 4; i++)
+		ans[40 + i] = (uint8_t)(secs >> (24 - 8 * i));
+	CHECK(sntp_answer(ans, 48, origin, &t, &why) == 0 && t == 1797753600);
+	CHECK(sntp_answer(ans, 47, origin, &t, &why) == -1);
+	CHECK(sntp_answer(ans, 48, origin + 1, &t, &why) == -1); /* not our request */
+	ans[1] = 0;
+	CHECK(sntp_answer(ans, 48, origin, &t, &why) == -1); /* kiss of death / unsynchronised */
+	ans[1] = 2;
+	ans[0] = 0xe4; /* leap 3: not synchronised */
+	CHECK(sntp_answer(ans, 48, origin, &t, &why) == -1);
+	ans[0] = 0x23; /* client mode */
+	CHECK(sntp_answer(ans, 48, origin, &t, &why) == -1);
+	ans[0] = 0x24;
+	memset(ans + 40, 0, 8); /* 1900 */
+	CHECK(sntp_answer(ans, 48, origin, &t, &why) == -1);
+
+	CHECK(wifi_dbm(43) == -57);
+	CHECK(wifi_dbm(-61) == -61);
+	CHECK(wifi_dbm(0) == 0);
+	CHECK(wifi_dbm(180) == 0);
+
+	config_defaults(&c);
+	snprintf(line, sizeof(line), "ntp_server=\"pool.ntp.org\"");
+	CHECK(config_line(&c, line, &why) == 1 && !strcmp(c.ntp_server, "pool.ntp.org"));
+	config_defaults(&c);
+	snprintf(line, sizeof(line), "ntp_server=-x");
+	CHECK(config_line(&c, line, &why) == 1 && !c.ntp_server[0]);
+	snprintf(line, sizeof(line), "ntp_server=a;reboot");
+	CHECK(config_line(&c, line, &why) == 1 && !c.ntp_server[0]);
+	snprintf(line, sizeof(line), "ntp_server=%0200d", 1);
+	CHECK(config_line(&c, line, &why) == 1 && !c.ntp_server[0]);
+}
+
 int main(void)
 {
 	test_long_line();
@@ -466,6 +518,7 @@ int main(void)
 	test_overlay();
 	test_pcl();
 	test_update();
+	test_clock();
 	printf("%d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;
 }

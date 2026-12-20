@@ -103,6 +103,11 @@ requests and restarts travel in the answers to the camera's own requests.
   checked or updated by this project.
 - The boot script's checks were tested with dash, not with the camera's
   BusyBox shell. The same holds for its update and rollback steps.
+- The clock check in camd (since 0.3.2) uses plain SNTP, like ntpd: a
+  device on the network path could set a wrong time while the clock is
+  unset. It only asks `ntp_server` from the card and only accepts an answer
+  to its own random request stamp. With `pcl_pin` the TLS check does not
+  depend on the time.
 - The update fallback does not catch a power cut while files are moved, or
   a new `lp_app.sh` that fails before its update block. Then the card has to
   be written again on a computer.

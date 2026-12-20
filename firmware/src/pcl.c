@@ -26,6 +26,7 @@
 
 #ifndef PCL_HOST_TEST
 #include "camera.h"
+#include "clock.h"
 #include "server.h"
 #include "tls.h"
 #include "update.h"
@@ -650,7 +651,7 @@ static void read_status(struct jw *w)
 			char *p = strstr(line, "wlan0:");
 			double link, level;
 			if (p && sscanf(p + 6, " %*s %lf %lf", &link, &level) == 2)
-				rssi = (long)level;
+				rssi = wifi_dbm(level);
 			if (p && !said_wireless) {
 				/* once, to learn how this driver reports the signal */
 				line[strcspn(line, "\n")] = '\0';
