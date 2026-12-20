@@ -45,7 +45,7 @@ case ${1:-} in
 keygen)
     [ $# -eq 3 ] || die "usage: keygen PRIVATE.pem PUBLIC.pem"
     for f in "$2" "$3"; do [ ! -e "$f" ] || die "$f exists; not overwriting it"; done
-    openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-384 -out "$2"
+    openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:secp384r1 -out "$2"
     openssl pkey -in "$2" -pubout -out "$3"
     echo "private key: $2 -> GitHub secret BCL_UPDATE_KEY and your password manager, then delete this file"
     echo "public key:  $3"

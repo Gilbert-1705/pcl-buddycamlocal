@@ -54,8 +54,8 @@ sha256=<payload SHA-256, 64 lower-case hex>
 - The **public key** goes into three places, all made by the same workflow:
   the card package (`buddycam/update.pub`), the extension package (default of
   the option `update_public_key`) and nowhere else.
-- Making a key: `firmware/scripts/make-update.sh keygen > private.pem`
-  (OpenSSL, P-384). Put it into the secret, keep a copy in a password
+- Making a key: `firmware/scripts/make-update.sh keygen private.pem update.pub`
+  (OpenSSL, P-384; refuses to overwrite). Put it into the secret, keep a copy in a password
   manager, delete the file.
 - A new key means a new `update.pub` on every card, by hand: an update
   cannot change the key the camera checks against.
