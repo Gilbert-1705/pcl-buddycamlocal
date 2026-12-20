@@ -5,7 +5,16 @@ All notable changes to this project are documented here. Versions follow
 
 ## [Unreleased]
 
-## [0.3.0] - not released
+## [0.3.1] - 2026-12-20
+
+First release meant to be installed as an update from the Cameras tab.
+
+### Changed
+- `lp_app.sh`: the check for a staged update is written as `if` (ShellCheck
+  SC2015 on the CI runner); same behaviour. Because the start script
+  differs from 0.3.0, the update contains it and the camera restarts.
+
+## [0.3.0] - 2026-12-20
 
 ### Added
 - Signed camera updates from the Cameras tab (docs/updates.md). The person
