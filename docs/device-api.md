@@ -22,7 +22,9 @@ can only ask to be paired; nothing about such a camera is stored, it is kept
 in memory for ten minutes, at most 8 cameras at a time (`429
 camera/TOO_MANY_UNPAIRED` beyond). After pairing, every request must carry
 the paired key. Bodies are JSON, at most 1 MiB. Errors are RFC 9457
-problem+json with a stable `code`.
+problem+json with a stable `code`. The module ignores fields it does not
+know in a camera's body (a newer firmware may send more); page requests
+with unknown fields are refused (`400 camera/BAD_REQUEST`).
 
 Since 0.2.1. Up to 0.2.0 the camera also sent a PCL API token (`pcl_token`);
 firmware 0.2.1 ignores that key, and tokens made for the cameras can be

@@ -5,6 +5,15 @@ All notable changes to this project are documented here. Versions follow
 
 ## [Unreleased]
 
+## [Extension 0.2.3] - not released (firmware stays 0.2.2)
+
+### Fixed
+- Page requests with unknown fields are refused with `400 camera/BAD_REQUEST`
+  instead of being dropped (lab finding BC-L1). Settings replace the whole
+  set, so `{"wifi_ssid": …}` or a misspelt key used to reset the camera to
+  its card and restart camd. The cameras' own requests still may carry
+  fields this module does not know, so a newer firmware keeps working.
+
 ## [0.2.2] - not released
 
 ### Fixed

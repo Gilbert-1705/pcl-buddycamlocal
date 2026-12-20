@@ -277,6 +277,18 @@ func TestSettingsAreChecked(t *testing.T) {
 		}
 	}
 
+	// Unknown or forbidden keys are refused, not dropped: settings replace
+	// the whole set, so a dropped key would reset the camera to its card.
+	for _, in := range []map[string]any{{"wifi_ssid": "x"}, {"pcl_url": "https://x"}, {"still_quality": 70, "qualty": 1}} {
+		code, out, _ := r.do(owner, "PUT", "/cameras/"+camID+"/settings", in)
+		if code != 400 || out["code"] != CodeBadRequest {
+			t.Errorf("%v: %d %v", in, code, out)
+		}
+	}
+	if code, _, _ := r.do(owner, "PATCH", "/cameras/"+camID, map[string]any{"name": "x", "extra": 1}); code != 400 {
+		t.Errorf("rename with an unknown field: %d", code)
+	}
+
 	// A form post from another site is never read.
 	req := httptest.NewRequest("PUT", "/cameras/"+camID+"/settings", strings.NewReader("still_quality=1"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -480,5 +492,17 @@ func TestPendingCamerasAreBounded(t *testing.T) {
 	r.now = r.now.Add(11 * time.Minute)
 	if code := hello(maxPending); code != 403 {
 		t.Fatalf("after expiry: %d", code)
+	}
+}
+
+func TestDeviceBodiesMayCarryMore(t *testing.T) {
+	r := newRig(t)
+	r.pair()
+
+	// A newer firmware may send fields this module does not know.
+	body := map[string]any{"camera": camID, "key": camKey, "settings_rev": 0, "future": true,
+		"status": map[string]any{"firmware": "9.9.9", "uptime_s": 1, "fps": 30, "new_field": "x"}}
+	if code, out := r.device("/device/v1/state", body); code != 200 {
+		t.Fatalf("state with more fields: %d %v", code, out)
 	}
 }

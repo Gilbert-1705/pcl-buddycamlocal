@@ -67,7 +67,20 @@ func answer(w http.ResponseWriter, status int, body any) {
 // decode reads a JSON body into v. Bodies not declared as JSON are refused
 // with 415, so a form another site can post without a preflight is never
 // read. Unknown fields are ignored (newer firmware, older module).
+// decode reads a camera's JSON body. Unknown fields are ignored, so a newer
+// firmware may report more than this module knows.
 func decode(w http.ResponseWriter, r *http.Request, v any) bool {
+	return decodeBody(w, r, v, false)
+}
+
+// decodePage reads a body from the page. Unknown fields are refused: a
+// misspelt or forbidden key (wifi_ssid, pcl_url) must not pass as "nothing
+// to change", least of all for settings, which are replaced as a whole.
+func decodePage(w http.ResponseWriter, r *http.Request, v any) bool {
+	return decodeBody(w, r, v, true)
+}
+
+func decodeBody(w http.ResponseWriter, r *http.Request, v any, strict bool) bool {
 	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || media != "application/json" {
 		problem(w, http.StatusUnsupportedMediaType, CodeBadRequest, "The body must be JSON",
@@ -76,7 +89,12 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 		return false
 	}
 
-	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(v); err != nil {
+	dec := json.NewDecoder(io.LimitReader(r.Body, 1<<20))
+	if strict {
+		dec.DisallowUnknownFields()
+	}
+
+	if err := dec.Decode(v); err != nil {
 		badRequest(w, err.Error())
 
 		return false

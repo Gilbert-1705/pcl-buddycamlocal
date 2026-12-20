@@ -221,7 +221,7 @@ func (s *Service) pagePair(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var in pairIn
-	if !decode(w, r, &in) {
+	if !decodePage(w, r, &in) {
 		return
 	}
 

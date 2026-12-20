@@ -142,7 +142,7 @@ func (s *Service) pageRename(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var in renameIn
-	if !decode(w, r, &in) {
+	if !decodePage(w, r, &in) {
 		return
 	}
 
@@ -198,7 +198,7 @@ func (s *Service) pageSettings(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var in SettingsIn
-	if !decode(w, r, &in) {
+	if !decodePage(w, r, &in) {
 		return
 	}
 
@@ -285,7 +285,7 @@ func (s *Service) pageRestart(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var in restartIn
-	if !decode(w, r, &in) {
+	if !decodePage(w, r, &in) {
 		return
 	}
 
