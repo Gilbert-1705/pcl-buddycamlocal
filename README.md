@@ -6,11 +6,19 @@ Local firmware for the Buddy3D printer camera, to be managed from
 Prusa Connect Local. The camera talks to nothing but your own network: no
 vendor app, no cloud.
 
-> **Status: early development (0.2.2, private).** The firmware serves JPEG
-> pictures over HTTP with a password and reports to Connect Local: pairing
-> with a code in the picture, status, settings, logs and restart from a
-> Cameras tab, without an API token. All of this has run on a camera (0.2.0
-> and 0.2.1). Signed updates come later (see [Roadmap](#roadmap)).
+> **Status: 0.4.0, first release for the Prusa Plugin Marketplace.** Tested
+> on a Buddy3D camera of a Prusa CORE One: pictures over HTTP, pairing,
+> status, settings, logs, restart and signed updates with fallback, all
+> from Connect Local and without an API token. Use at your own risk; see
+> [Security](#security).
+
+You need two parts:
+
+- **The firmware**, on the camera's microSD card. The stock firmware in the
+  camera's flash is not touched: take the card out and the camera starts as
+  it came from the factory.
+- **The extension** for Prusa Connect Local, from the Plugin Marketplace
+  (Settings → Extensions) or from a GitHub release.
 
 ## How it works
 
@@ -79,16 +87,26 @@ with.
 
 ## Install
 
-1. Format a microSD card as FAT32.
-2. Build (below) and copy the contents of `firmware/out/sdcard/` to the root
-   of the card.
-3. Make `camera.conf` on the Connect Local page and save it to the root of
-   the card, or copy `camera.conf.example` to `camera.conf` and fill in at
-   least `wifi_ssid`, `wifi_psk` and `still_password`. Every setting is
-   described in that file.
-4. Put the card into the camera and restart it.
+1. **Extension:** install *BuddyCam Local* in Prusa Connect Local from the
+   Plugin Marketplace, or from a [release](https://github.com/Gilbert-1705/pcl-buddycamlocal/releases)
+   with `prusa-connect module add github.com/gilbert-1705/pcl-buddycamlocal@<version> -from <unpacked release> -approve`.
+   Approve its public routes and the data folder when asked (see above).
+   Connect Local needs a record backend (`resources.db`, for example SQLite).
+2. **Card:** format a microSD card as FAT32 and copy the contents of
+   `pcl-buddycamlocal-<version>-sdcard.zip` from the same release to its
+   root. It holds `buddycam/update.pub`, the key updates are checked with.
+3. **Settings:** open the **Cameras** tab and follow *Add a camera*, or use
+   **Camera setup**: it makes `camera.conf` with the same checks the firmware
+   applies. Save it to the root of the card. Or copy `camera.conf.example` to
+   `camera.conf` and fill in at least `wifi_ssid`, `wifi_psk` and
+   `still_password`; every setting is described in that file.
+4. Put the card into the camera, restart it and pair it with the six-digit
+   code drawn into its picture.
 
-Logs are on the card in `buddycam/logs/` (`boot.log`, `camd.log`).
+Later versions come as updates on the Cameras tab (`.bclup` from a release).
+
+Logs are on the card in `buddycam/logs/` (`boot.log`, `camd.log`) and can be
+fetched on the Cameras tab.
 
 Do not put the vendor's update files (`*_update_ota.tar`) on the card: the
 stock start script would install them.
@@ -129,19 +147,20 @@ pinned commit into `firmware/.sdk/` (not part of this repository). At run time
   Before pairing they can only ask to be paired, at most 8 cameras at a
   time, and nothing about them is stored. Keep Connect Local inside your
   network.
-- Updates are signed in GitHub Actions on a published release; the camera
-  accepts only packages that match the key on its card and are newer than
-  what it runs.
+- Updates are signed in GitHub Actions on a published release, after my
+  approval in a protected environment; the camera accepts only packages that
+  match the key on its card and are newer than what it runs.
 - Details: [docs/security-notes.md](docs/security-notes.md).
 
 ## Roadmap
 
-1. **Pictures over HTTP with a password** (this version).
+1. Pictures over HTTP with a password (0.1).
 2. Camera setup page in Connect Local; pairing, status, settings, logs and
-   restart from Connect Local (this version).
-3. Preview in Connect Local, night mode.
-4. Signed updates with fallback to the previous version (0.3.0).
-5. RTSP video.
+   restart from Connect Local (0.2).
+3. Signed updates with fallback to the previous version (0.3).
+4. Prusa Plugin Marketplace (0.4, this version).
+5. Preview in Connect Local, night mode.
+6. RTSP video.
 
 ## Credits
 

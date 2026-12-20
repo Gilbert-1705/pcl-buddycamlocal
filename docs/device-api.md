@@ -75,7 +75,7 @@ After start and after every reconnect.
 Answer:
 
 ```json
-{ "camera": "cam_3f9a0c11d2e4", "name": "Camera Mark II", "settings_rev": 4,
+{ "camera": "cam_3f9a0c11d2e4", "name": "Printer camera", "settings_rev": 4,
   "settings": { "still_quality": 85, "flip": 0 }, "server_time": "2026-12-19T15:00:00Z" }
 ```
 

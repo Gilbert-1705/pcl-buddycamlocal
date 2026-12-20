@@ -1,22 +1,21 @@
-name: Release
+name: Publish to Prusa Plugin Marketplace
 
-# Builds everything for a published GitHub release and attaches it:
+# Publishing a GitHub release tagged v<version> (the version in
+# extension/module.yaml) hands this commit to the marketplace's builder. The
+# builder builds every platform and the browser bundle of the extension
+# itself, signs the result and uploads it with the commit's source and a
+# build provenance attestation. A person at Prusa reviews it before operators
+# can install it.
 #
-#   pcl-buddycamlocal-<v>-sdcard.zip   card package for a first install by hand
-#   pcl-buddycamlocal-<v>.bclup        signed update for the Cameras page
-#   buddycamlocal-<v>.tar.gz           the extension (module add -from)
-#   SHA256SUMS
+# A GitHub pre-release goes to the marketplace channel "beta", a full release
+# to "stable".
 #
-# The update package is signed here with the release key from the repository
-# secret BCL_UPDATE_KEY (ECDSA P-384, PEM). Its public half goes onto the card
-# package as buddycam/update.pub and into the released extension as the
-# default of update_public_key; the repository itself carries no key, so a
-# build from the sources trusts its builder's key, not this one.
+# The publish job runs in the environment "release", which holds the signing
+# key, accepts only v* tags and waits for the maintainer's approval. The
+# marketplace's trusted publisher for this extension names this file and that
+# environment.
 #
-# The key is only handed to the steps that need it, through the environment,
-# and written to a private temporary file by firmware/scripts/make-update.sh.
-# Runs only when a release is published in this repository; pull requests and
-# forks never reach it.
+# The camera firmware is built, signed and attached by firmware-release.yml.
 
 on:
   release:
@@ -24,131 +23,20 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: release-${{ github.event.release.tag_name }}
-  cancel-in-progress: false
-
 jobs:
-  release:
-    name: Build, sign and attach
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
+  publish:
+    # prusa3d/prusa-connect-marketplace-publish v1.0.2, pinned to its commit.
+    uses: prusa3d/prusa-connect-marketplace-publish/.github/workflows/publish.yml@56dae34cf597f36239b0fefea87d07de0c91d236 # v1.0.2
+    with:
+      path: extension
+      bundle-command: make ui-build
+      # Prusa Connect Local into .core/, as CORE_COMMIT in extension/Makefile.
+      core-ref: v0.1.0-beta.3
+    # Passed by name: `secrets: inherit` does not reach a workflow in another
+    # organisation (prusa3d).
+    secrets:
+      PRUSA_CONNECT_EXTENSION_SIGNING_KEY: ${{ secrets.PRUSA_CONNECT_EXTENSION_SIGNING_KEY }}
     permissions:
-      contents: write # attach the files to this release
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0 # the previous tag, to see whether lp_app.sh changed
-
-      - name: Tag matches VERSION
-        env:
-          TAG: ${{ github.event.release.tag_name }}
-        run: |
-          version="$(tr -d '[:space:]' < VERSION)"
-          if [ "$TAG" != "v$version" ]; then
-            echo "::error::release tag $TAG does not match VERSION $version"
-            exit 1
-          fi
-          module="$(sed -n 's/^version:[[:space:]]*//p' extension/module.yaml)"
-          if [ "$module" != "$version" ]; then
-            echo "::error::extension/module.yaml has version $module, VERSION has $version"
-            exit 1
-          fi
-          echo "BCL_RELEASE=$version" >> "$GITHUB_ENV"
-
-      - name: Release key
-        env:
-          BCL_UPDATE_KEY: ${{ secrets.BCL_UPDATE_KEY }}
-        run: |
-          if [ -z "$BCL_UPDATE_KEY" ]; then
-            echo "::error::the repository secret BCL_UPDATE_KEY is not set"
-            exit 1
-          fi
-          firmware/scripts/make-update.sh pubkey > "$RUNNER_TEMP/update.pub"
-          echo "BCL_UPDATE_DER64=$(firmware/scripts/make-update.sh pubkey --der64)" >> "$GITHUB_ENV"
-          cat "$RUNNER_TEMP/update.pub"
-
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: extension/go.mod
-          cache: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-          package-manager-cache: false
-      - name: pnpm
-        run: corepack enable
-
-      - name: SDK commit
-        id: sdk
-        run: echo "commit=$(make -s -C firmware print-sdk-commit)" >> "$GITHUB_OUTPUT"
-      - name: Cache SDK subset
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: firmware/.sdk
-          key: luckfox-sdk-${{ steps.sdk.outputs.commit }}
-      - name: Cache Mbed TLS and jsmn
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: firmware/.deps
-          key: firmware-deps-${{ hashFiles('firmware/scripts/fetch-deps.sh') }}
-
-      - name: Firmware tests
-        run: |
-          make -C firmware test
-          sh firmware/tests/bootscript.sh
-
-      - name: Card package
-        run: |
-          make -C firmware sdcard UPDATE_PUB="$RUNNER_TEMP/update.pub"
-          mkdir -p "$RUNNER_TEMP/out"
-          (cd firmware/out/sdcard && zip -qr "$RUNNER_TEMP/out/pcl-buddycamlocal-$BCL_RELEASE-sdcard.zip" .)
-
-      - name: Update package
-        env:
-          BCL_UPDATE_KEY: ${{ secrets.BCL_UPDATE_KEY }}
-        run: |
-          # lp_app.sh only when it changed since the last release: replacing
-          # the boot script means a restart of the camera and no way back
-          # without the card if it fails (docs/updates.md).
-          prev="$(git describe --tags --abbrev=0 "$GITHUB_SHA^" 2>/dev/null || true)"
-          script=firmware/sdcard/lp_app.sh
-          if [ -n "$prev" ] && git diff --quiet "$prev" "$GITHUB_SHA" -- "$script"; then
-            script=
-            echo "lp_app.sh unchanged since $prev: not in the update"
-          else
-            echo "lp_app.sh changed since ${prev:-the start}: in the update"
-          fi
-          out="$RUNNER_TEMP/out/pcl-buddycamlocal-$BCL_RELEASE.bclup"
-          # shellcheck disable=SC2086 # empty $script drops the argument
-          firmware/scripts/make-update.sh pack "$BCL_RELEASE" firmware/build/camd $script "$out"
-
-      - name: Check the update package
-        run: |
-          pkg="$RUNNER_TEMP/out/pcl-buddycamlocal-$BCL_RELEASE.bclup"
-          header="$(sed -n 2p "$pkg")"
-          size="$(printf '%s' "$header" | sed 's/.*"size":\([0-9]*\).*/\1/')"
-          sum="$(printf '%s' "$header" | sed 's/.*"sha256":"\([0-9a-f]*\)".*/\1/')"
-          sig="$(printf '%s' "$header" | sed 's/.*"signature":"\([^"]*\)".*/\1/')"
-          printf 'pcl-buddycamlocal update v1\nversion=%s\nsize=%s\nsha256=%s\n' "$BCL_RELEASE" "$size" "$sum" > "$RUNNER_TEMP/message"
-          printf '%s' "$sig" | openssl base64 -d -A > "$RUNNER_TEMP/sig.der"
-          openssl dgst -sha384 -verify "$RUNNER_TEMP/update.pub" -signature "$RUNNER_TEMP/sig.der" "$RUNNER_TEMP/message"
-          head_len=$(head -n 2 "$pkg" | wc -c)
-          [ "$(tail -c +$((head_len + 1)) "$pkg" | sha256sum | cut -d' ' -f1)" = "$sum" ]
-
-      - name: Extension
-        working-directory: extension
-        run: |
-          make core
-          UPDATE_PUBLIC_KEY="$BCL_UPDATE_DER64" make release
-          cp "release/buddycamlocal-$BCL_RELEASE.tar.gz" "$RUNNER_TEMP/out/"
-
-      - name: Checksums
-        run: (cd "$RUNNER_TEMP/out" && sha256sum ./* > SHA256SUMS && cat SHA256SUMS)
-
-      - name: Attach to the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "$TAG" "$RUNNER_TEMP"/out/* --repo "$GITHUB_REPOSITORY"
+      contents: read
+      id-token: write     # proves this repository, workflow and builder to the marketplace
+      attestations: write # build provenance of the archive and every binary

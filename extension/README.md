@@ -1,41 +1,71 @@
-# BuddyCam Local – Connect Local extension
+# BuddyCam Local
 
-The Prusa Connect Local half of pcl-buddycamlocal.
+Manage Buddy3D printer cameras that run the **BuddyCam Local** firmware from
+Prusa Connect Local: pair them, see their status, change their picture
+settings, fetch their logs, restart them and install signed firmware
+updates. No vendor app, no cloud, no API token.
 
-**Camera setup page (since 0.1.0).** One tab under Settings → Extensions →
-BuddyCam Local that fills in `camera.conf` for a camera's SD card:
+The firmware lives on the camera's microSD card and leaves the stock
+firmware in the camera's flash untouched. Get it, and the full
+documentation, from the project:
+<https://github.com/Gilbert-1705/pcl-buddycamlocal>
 
-- every value checked by the same rules the firmware uses
-  (`firmware/src/config.c`, `firmware/sdcard/lp_app.sh`); CI feeds a
-  generated file to the firmware's own parser
-- a random picture password (browser crypto, 24 characters)
-- download of `camera.conf`, and the picture address to paste as
-  `camera_url` into Timelapse or Bed Guard
+## What you get
 
-Everything on that page happens in the browser; nothing typed there is sent
-to the server or saved. Since 0.2.0 it also fills in the Connect Local link
-(`pcl_url`, `pcl_pin`, and the time server, prefilled and to be confirmed).
+Two tabs under Settings → Extensions → BuddyCam Local:
 
-**Cameras page (since 0.2.0, needs firmware 0.2.0).** Cameras that report to
-Connect Local, with pairing (six-digit code drawn into the camera's
-picture), live status, settings, logs on request and restart. The camera
-always calls in; the module never connects to a camera. A Go process
-(`kind: sink`, `internal/cam`) serves the device and page API described in
-[`docs/device-api.md`](../docs/device-api.md) and keeps its records in the
-core's state store (`core-state.*`). It has no options, no egress and opens
-no port.
+- **Cameras**: every camera that reports to Connect Local, with live status
+  (firmware, uptime, frame rate, Wi-Fi signal, free memory, address).
+  *Add a camera* walks through settings file, network, start, picture and
+  pairing. A camera is paired with the six-digit code drawn into its own
+  picture.
+  - Anyone signed in sees the cameras and may pair one or fetch its logs.
+  - Only the person who paired a camera may change its settings, restart
+    it, upload an update for it or unpair it.
+- **Camera setup**: fills in `camera.conf` for the camera's SD card (Wi-Fi,
+  address, time, picture password, Connect Local link), checked by the same
+  rules as the firmware. It runs in the browser; nothing typed there is sent
+  or stored.
 
-Who may do what: any operator sees the cameras and may pair one or ask for
-its logs; only the person who paired a camera may change its settings,
-restart it or unpair it. A new picture password is kept only until the
-camera has taken it.
+Updates: upload a signed `.bclup` from a
+[release](https://github.com/Gilbert-1705/pcl-buddycamlocal/releases) on the
+Cameras tab. The camera checks the signature against the key on its card,
+keeps the previous version and goes back to it if the new one does not
+start or does not reach Connect Local within three minutes. If an update
+fails in a way this does not catch, the card has to be written again on a
+computer; the page warns before updates that carry that risk.
 
-## Build and install
+## What it needs and asks for
+
+- **A record backend** in Connect Local (`resources.db`, for example
+  SQLite): cameras, pairings and results are kept in the host's record store.
+- **Five public routes**, approved at install: `/device/v1/hello`, `state`,
+  `log`, `update/chunk` and `update/result`. Cameras have no account; they
+  prove themselves with the key they were paired with. Before pairing a
+  camera can only ask to be paired; at most 8 such requests are held, in
+  memory only, for 10 minutes.
+- **A data folder** for uploaded update packages until the camera took them.
+- **No outgoing connections, no ports.** The cameras always call in; the
+  extension never connects to a camera.
+- The option **update_public_key** holds the project's public release key.
+  Set it to your own key if you build and sign the firmware yourself; empty
+  turns updates off.
+
+Keep Connect Local inside your own network: the cameras' routes are public
+by design. Details: [security notes](https://github.com/Gilbert-1705/pcl-buddycamlocal/blob/main/docs/security-notes.md),
+[device API](https://github.com/Gilbert-1705/pcl-buddycamlocal/blob/main/docs/device-api.md),
+[updates](https://github.com/Gilbert-1705/pcl-buddycamlocal/blob/main/docs/updates.md).
+
+Not affiliated with Prusa Research.
+
+## Build
 
 ```sh
 make core       # Prusa Connect Local v0.1.0-beta.3 into .core (checked by commit)
 make test       # Go vet and tests, generator tests, manifest check
 make check      # type check of the page
 make release    # release/buddycamlocal/ (binaries per platform) and the .tar.gz
-prusa-connect module add github.com/gilbert-1705/pcl-buddycamlocal@0.2.0 -from release/buddycamlocal -approve
+prusa-connect module add github.com/gilbert-1705/pcl-buddycamlocal@<version> -from release/buddycamlocal -approve
 ```
+
+License: MIT.

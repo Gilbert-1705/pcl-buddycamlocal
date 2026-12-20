@@ -5,6 +5,30 @@ All notable changes to this project are documented here. Versions follow
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-20
+
+First release for the Prusa Plugin Marketplace.
+
+### Added
+- `release.yml` hands a published release to the marketplace's builder;
+  `release-check.yml` runs it as a dry run on pull requests; CodeQL for the
+  extension and the workflows.
+- The project's public update key is the default of `update_public_key` in
+  `module.yaml`, so the extension the marketplace builds takes signed
+  updates without setup.
+
+### Changed
+- The firmware release workflow is now `firmware-release.yml`. It signs
+  only after approval in the environment `release`, which now holds
+  `BCL_UPDATE_KEY`, and refuses to sign when the committed public key is not
+  the half of that key.
+- README and extension README written for users of the marketplace; the
+  release steps in `docs/updates.md` set the tag on the checked commit.
+- Clock log: "already set" instead of "set by ntpd" when an earlier camd
+  set the clock.
+
+The start script is unchanged: the update needs no restart of the camera.
+
 ## [0.3.3] - 2026-12-20
 
 ### Changed

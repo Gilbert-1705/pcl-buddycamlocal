@@ -59,12 +59,14 @@ requests and restarts travel in the answers to the camera's own requests.
   start script puts it back (details: [updates.md](updates.md)).
 - **Signing key in GitHub (since 0.3.0).** Unlike my Spool Station, whose
   update key never leaves my computer, this project signs in GitHub Actions:
-  the private key is the repository secret `BCL_UPDATE_KEY`, used only by the
-  release workflow on a release I publish. Whoever can push workflows to the
-  repository or publish releases can sign. That is the price for releases
-  that are built and signed in one place. Keep write access to the
-  repository to yourself and the account behind two-factor sign-in. If the key leaks: new key, new `update.pub` on
-  every card by hand.
+  the private key is the secret `BCL_UPDATE_KEY` of the environment
+  `release`, used only by the firmware release workflow on a release I
+  publish, and only after my approval there (since 0.4.0; before, a
+  repository secret). Whoever can push workflows to the repository and
+  approve in that environment can sign. That is the price for releases that
+  are built and signed in one place. Keep write access to the repository to
+  yourself and the account behind two-factor sign-in. If the key leaks: new
+  key, new `update.pub` on every card by hand.
 - **TLS from a maintained library.** Mbed TLS 3.6 LTS at a pinned commit,
   configured for a TLS 1.2 client only (ECDHE with AES-GCM or
   ChaCha20-Poly1305). With `pcl_pin` the chain is not checked, the server's
@@ -114,6 +116,5 @@ requests and restarts travel in the answers to the camera's own requests.
   be written again on a computer.
 - A signed package is valid for every camera with that key, forever: the
   camera refuses older and equal versions, but nothing revokes a package.
-- The signing job uses no GitHub environment with required reviewers
-  (for private repositories that depends on the GitHub plan): publishing a
-  release is the only approval.
+- Signing waits for my approval in the environment `release` (required
+  reviewer, only `v*` tags). The key itself stays in GitHub.

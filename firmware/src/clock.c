@@ -242,7 +242,7 @@ static void set_once(void)
 	ntpd_line(ntpd, sizeof(ntpd));
 	if (time(NULL) >= CLOCK_VALID_FROM) {
 		stamp(time(NULL), when, sizeof(when));
-		LOG("clock: %s (set by ntpd); ntpd %s", when, ntpd);
+		LOG("clock: %s, already set (by ntpd or an earlier camd); ntpd %s", when, ntpd);
 		return;
 	}
 	LOG("clock: still unset after %d s; ntpd %s; asking %s myself", FIRST_CHECK_S, ntpd, cfg.ntp_server);
@@ -252,7 +252,7 @@ static void set_once(void)
 
 		if (time(NULL) >= CLOCK_VALID_FROM) {
 			stamp(time(NULL), when, sizeof(when));
-			LOG("clock: %s (set meanwhile by ntpd)", when);
+			LOG("clock: %s, set meanwhile (by ntpd)", when);
 			return;
 		}
 		if (!clock_ask(cfg.ntp_server, &off, &why)) {

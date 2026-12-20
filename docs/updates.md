@@ -47,13 +47,17 @@ sha256=<payload SHA-256, 64 lower-case hex>
 
 ## Keys
 
-- The **private key** is the GitHub Actions secret `BCL_UPDATE_KEY` of the
-  repository. The release workflow (`.github/workflows/release.yml`) signs
-  with it on a published release and checks its own signature before it
-  uploads anything. It is never in the repository, a log or a release.
-- The **public key** goes into three places, all made by the same workflow:
-  the card package (`buddycam/update.pub`), the extension package (default of
-  the option `update_public_key`) and nowhere else.
+- The **private key** is the secret `BCL_UPDATE_KEY` of the GitHub
+  environment `release`. The firmware workflow
+  (`.github/workflows/firmware-release.yml`) signs with it on a published
+  release, after the maintainer's approval in that environment, and checks
+  its own signature before it uploads anything. It is never in the
+  repository, a log or a release.
+- The **public key** is in two places: the card package
+  (`buddycam/update.pub`, made by the workflow) and `extension/module.yaml`
+  (default of the option `update_public_key`, committed, since the
+  marketplace builds the extension from the commit). The workflow refuses to
+  sign when the two differ.
 - Making a key: `firmware/scripts/make-update.sh keygen private.pem update.pub`
   (OpenSSL, P-384; refuses to overwrite). Put it into the secret, keep a copy in a password
   manager, delete the file.
@@ -63,7 +67,7 @@ sha256=<payload SHA-256, 64 lower-case hex>
 ## In Connect Local
 
 The extension needs a data folder (`needs.data`) for packages and the
-public key (option `update_public_key`; a release has it built in). The
+public key (option `update_public_key`; the project's key is the default). The
 person who paired a camera can upload a `.bclup` for it on the page. The
 module checks it as the camera would (signature, SHA-256, file list,
 version) and offers it to that camera; anyone signed in sees the offer and
@@ -103,10 +107,18 @@ stays paired with its settings).
 
 1. Set the version in `VERSION`, `extension/module.yaml`,
    `extension/main.go`, `extension/ui/package.json` and the changelog.
-2. Tag and publish a GitHub release `v<version>`. The workflow builds and
-   tests, signs, checks and attaches:
-   `pcl-buddycamlocal-<version>-sdcard.zip`, `pcl-buddycamlocal-<version>.bclup`,
-   `buddycamlocal-<version>.tar.gz` (the extension) and `SHA256SUMS`.
+2. Push, then set the tag on the checked commit and push it
+   (`git tag v<version> <commit>`, `git push origin v<version>`), then
+   publish the GitHub release with `gh release create v<version> --verify-tag`.
+   A tag made by `--target main` can land on an older commit if the push has
+   not arrived yet; the workflows then refuse the version.
+3. Approve both jobs in the environment `release`:
+   - `firmware-release.yml` builds and tests, signs, checks and attaches
+     `pcl-buddycamlocal-<version>-sdcard.zip`,
+     `pcl-buddycamlocal-<version>.bclup`, `buddycamlocal-<version>.tar.gz`
+     (the extension, for installs by hand) and `SHA256SUMS`;
+   - `release.yml` hands the commit to the Prusa Plugin Marketplace's
+     builder (a pre-release goes to the channel `beta`).
 
 ## Testing
 

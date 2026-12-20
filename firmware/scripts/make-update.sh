@@ -7,7 +7,7 @@
 #   make-update.sh pack VERSION CAMD [LP_APP_SH] OUT (key in $BCL_UPDATE_KEY)
 #
 # keygen makes the ECDSA P-384 release key once, on your own computer. The
-# private key goes into the GitHub secret BCL_UPDATE_KEY and your password
+# private key goes into the secret BCL_UPDATE_KEY of the GitHub environment release and your password
 # manager, never into the repository; PUBLIC.pem is public.
 #
 # The key is read from the environment variable BCL_UPDATE_KEY (PEM), so it
@@ -47,7 +47,7 @@ keygen)
     for f in "$2" "$3"; do [ ! -e "$f" ] || die "$f exists; not overwriting it"; done
     openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:secp384r1 -out "$2"
     openssl pkey -in "$2" -pubout -out "$3"
-    echo "private key: $2 -> GitHub secret BCL_UPDATE_KEY and your password manager, then delete this file"
+    echo "private key: $2 -> secret BCL_UPDATE_KEY of the GitHub environment release and your password manager, then delete this file"
     echo "public key:  $3"
     ;;
 pubkey)

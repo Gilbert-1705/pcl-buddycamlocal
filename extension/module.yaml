@@ -12,14 +12,14 @@
 # person decides with the code in its picture.
 #
 # Install (see README.md):
-#   prusa-connect module add github.com/gilbert-1705/pcl-buddycamlocal@0.3.3 -from <release> -approve
+#   prusa-connect module add github.com/gilbert-1705/pcl-buddycamlocal@0.4.0 -from <release> -approve
 
 name: buddycamlocal
 title: BuddyCam Local
 summary: Manages Buddy3D cameras running the BuddyCam Local firmware. Pairs them with Connect Local, shows their status and logs, changes their settings and restarts them, and fills in the settings file for a camera's SD card.
 codeowner: Gilbert-1705
 kind: sink
-version: 0.3.3
+version: 0.4.0
 license: MIT
 contract_major: 1
 openapi: openapi.json
@@ -68,8 +68,10 @@ needs:
 options:
   - key: update_public_key
     type: string
-    default: ""
-    summary: ECDSA P-384 public key the camera update packages are signed with (PEM or base64 DER). Release builds set it to the project's release key. Empty turns updates off.
+    # The project's release key (public half; its private half signs in
+    # .github/workflows/firmware-release.yml, which checks that they match).
+    default: "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAE+3ccKbITEPCGwg2XKmEp+yc8+vpNnGpYY/ZBDcEUiGYwfSXnR62VHSXmtnGoNddORlfpJGZMT2SconmAUCtnmjUxaeKGJ0jlNIHHxSxX4TQ4IHZBMKhIfQ6zoT3M9NmT"
+    summary: ECDSA P-384 public key camera update packages must be signed with (PEM or base64 DER). The default is the project's release key. Empty turns updates off.
 
 ui:
   entry: ui/index.js
