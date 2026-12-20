@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { check, DEFAULT_NTP, defaults, newPassword, pclUrlFrom, pictureAddress, render } from './conf.ts';
+import { check, DEFAULT_NTP, defaults, newPassword, pclUrlFrom, pictureAddress, render, timezones, zoneFor } from './conf.ts';
 
 const valid = () => ({
   ...defaults(),
@@ -17,6 +17,27 @@ const valid = () => ({
   pcl_url: 'https://pcl.example:8443',
   pcl_pin: '00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF',
 });
+
+test('time zone from the browser', () => {
+  assert.equal(zoneFor(60, 120), 'CET-1CEST,M3.5.0,M10.5.0/3');
+  assert.equal(zoneFor(0, 60), 'GMT0BST,M3.5.0/1,M10.5.0');
+  assert.equal(zoneFor(0, 0), 'UTC0');
+  assert.equal(zoneFor(330, 330), 'UTC0'); // not offered: UTC
+  for (const [zone] of timezones) assert.ok(timezones.some(([z]) => z === zoneFor(...offsetsOf(zone))));
+  assert.ok(timezones.some(([z]) => z === defaults().timezone));
+});
+
+const offsetsOf = (zone: string): [number, number] => {
+  const table: Record<string, [number, number]> = {
+    UTC0: [0, 0],
+    'CET-1CEST,M3.5.0,M10.5.0/3': [60, 120],
+    'GMT0BST,M3.5.0/1,M10.5.0': [0, 60],
+    'EET-2EEST,M3.5.0/3,M10.5.0/4': [120, 180],
+    'EST5EDT,M3.2.0,M11.1.0': [-300, -240],
+    'PST8PDT,M3.2.0,M11.1.0': [-480, -420],
+  };
+  return table[zone];
+};
 
 test('defaults need a network and a password', () => {
   const p = check(defaults());

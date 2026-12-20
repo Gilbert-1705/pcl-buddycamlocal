@@ -12,14 +12,14 @@
 # person decides with the code in its picture.
 #
 # Install (see README.md):
-#   prusa-connect module add github.com/gilbert-1705/pcl-buddycamlocal@0.3.2 -from <release> -approve
+#   prusa-connect module add github.com/gilbert-1705/pcl-buddycamlocal@0.3.3 -from <release> -approve
 
 name: buddycamlocal
 title: BuddyCam Local
 summary: Manages Buddy3D cameras running the BuddyCam Local firmware. Pairs them with Connect Local, shows their status and logs, changes their settings and restarts them, and fills in the settings file for a camera's SD card.
 codeowner: Gilbert-1705
 kind: sink
-version: 0.3.2
+version: 0.3.3
 license: MIT
 contract_major: 1
 openapi: openapi.json

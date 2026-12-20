@@ -5,6 +5,19 @@ All notable changes to this project are documented here. Versions follow
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-20
+
+### Changed
+- Clock: once set, camd checks it against `ntp_server` every 6 hours and
+  corrects an offset of 1 s or more (up to 1 hour; a larger one is only
+  logged), for cameras whose ntpd does not keep the time. Each check tries
+  up to three addresses of the name, so one silent pool server no longer
+  makes it fail. The log shows ntpd's command line once.
+- camd logs the time zone it uses at start. Camera setup now preselects the
+  time zone that matches the browser's instead of UTC.
+
+The start script is unchanged: the update needs no restart of the camera.
+
 ## [0.3.2] - 2026-12-20
 
 ### Fixed

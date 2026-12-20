@@ -460,7 +460,7 @@ static void test_clock(void)
 	uint8_t req[48], ans[48];
 	const uint64_t origin = 0x0123456789abcdefULL;
 	const char *why = "";
-	time_t t = 0;
+	int64_t t = 0;
 	struct config c;
 	char line[300];
 
@@ -475,7 +475,12 @@ static void test_clock(void)
 	memcpy(ans + 24, req + 40, 8);
 	for (int i = 0; i < 4; i++)
 		ans[40 + i] = (uint8_t)(secs >> (24 - 8 * i));
-	CHECK(sntp_answer(ans, 48, origin, &t, &why) == 0 && t == 1797753600);
+	CHECK(sntp_answer(ans, 48, origin, &t, &why) == 0 && t == 1797753600000LL);
+	ans[44] = 0x80; /* half a second */
+	CHECK(sntp_answer(ans, 48, origin, &t, &why) == 0 && t == 1797753600500LL);
+	ans[44] = 0;
+	CHECK(clock_offset(1000, 6050, 1100) == 5000); /* sent at 1000, back at 1100, server 6050 */
+	CHECK(clock_offset(10000, 9050, 10100) == -1000);
 	CHECK(sntp_answer(ans, 47, origin, &t, &why) == -1);
 	CHECK(sntp_answer(ans, 48, origin + 1, &t, &why) == -1); /* not our request */
 	ans[1] = 0;

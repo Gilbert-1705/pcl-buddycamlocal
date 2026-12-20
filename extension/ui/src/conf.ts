@@ -53,7 +53,7 @@ export const defaults = (): CameraSettings => ({
   lan_only: false,
   ntp_server: DEFAULT_NTP,
   ntp_ok: false,
-  timezone: 'UTC0',
+  timezone: zoneFor(),
   still_user: 'camera',
   still_password: '',
   still_port: 80,
@@ -69,6 +69,28 @@ export const defaults = (): CameraSettings => ({
   pcl_pin: '',
   pcl_trust: 'pin',
 });
+
+/** Offsets east of UTC in minutes, January and July, of the offered zones. */
+const zoneOffsets: Record<string, readonly [number, number]> = {
+  UTC0: [0, 0],
+  'CET-1CEST,M3.5.0,M10.5.0/3': [60, 120],
+  'GMT0BST,M3.5.0/1,M10.5.0': [0, 60],
+  'EET-2EEST,M3.5.0/3,M10.5.0/4': [120, 180],
+  'EST5EDT,M3.2.0,M11.1.0': [-300, -240],
+  'PST8PDT,M3.2.0,M11.1.0': [-480, -420],
+};
+
+/**
+ * The offered zone whose offsets in January and July match the given ones
+ * (by default the browser's), or UTC0. UTC0 and GMT/BST differ in July.
+ */
+export const zoneFor = (
+  january = -new Date(2026, 0, 15).getTimezoneOffset(),
+  july = -new Date(2026, 6, 15).getTimezoneOffset(),
+): string => {
+  for (const [zone, [jan, jul]] of Object.entries(zoneOffsets)) if (jan === january && jul === july) return zone;
+  return 'UTC0';
+};
 
 /** The picture sizes offered; the sensor has 1920x1080. */
 export const sizes: ReadonlyArray<readonly [number, number]> = [
