@@ -28,6 +28,7 @@ type CameraView struct {
 	LogAsked        bool        `json:"log_asked"`
 	Log             *LogUpload  `json:"log,omitempty"`
 	MayChange       bool        `json:"may_change"`
+	Update          *UpdateView `json:"update,omitempty"`
 	// Address is what a camera asking to be paired gave as its own, for the
 	// link to its picture. Empty once paired: then live.ip has it.
 	Address string `json:"address,omitempty"`
@@ -68,6 +69,8 @@ func (s *Service) pageCameras(w http.ResponseWriter, r *http.Request) {
 		if p, ok := s.pairing(r.Context(), id); ok {
 			v.MayChange = p.PairedBy != "" && p.PairedBy == principal
 		}
+
+		v.Update = s.updateViewOf(r.Context(), id)
 
 		if raw, err := s.store.Get(r.Context(), "log/"+id); err == nil {
 			var up LogUpload
@@ -124,7 +127,8 @@ func (s *Service) pageCameras(w http.ResponseWriter, r *http.Request) {
 	s.mu.Unlock()
 
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
-	answer(w, http.StatusOK, map[string]any{"cameras": out})
+	dir, key := s.updates()
+	answer(w, http.StatusOK, map[string]any{"cameras": out, "updates": dir != "" && key != nil})
 }
 
 type renameIn struct {

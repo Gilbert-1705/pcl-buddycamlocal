@@ -58,9 +58,22 @@ restart it or unpair it, and anyone with access can see its status and fetch
 its logs. The camera always calls in; nothing on it listens for management.
 Protocol: [docs/device-api.md](docs/device-api.md).
 
+### Updates (0.3.0)
+
+The person who paired a camera can upload a signed update (`.bclup`, from a
+GitHub release) for it on the Cameras tab. The camera checks the signature
+against `buddycam/update.pub` on its card, keeps the previous version and
+goes back to it if the new one does not reach Connect Local within three
+minutes. **If an update fails in a way this does not catch, take the card
+out and write it again on a computer.** Updates that replace the start
+script carry the higher risk; the page says so before such an update.
+Cameras with 0.2.x need 0.3.0 by card once. Details:
+[docs/updates.md](docs/updates.md).
+
 Connect Local needs a record backend for this (`resources.db`, for example
 SQLite), as for other extensions that keep data. At install, approve the
-extension's three public routes (`/device/v1/hello`, `state`, `log`): the
+extension's public routes (`/device/v1/hello`, `state`, `log`, and since
+0.3.0 `update/chunk` and `update/result`): the
 cameras have no account and prove themselves with the key they were paired
 with.
 
@@ -87,7 +100,7 @@ Needs Linux x86-64 with `git`, `make` and a C compiler (for the host tests).
 ```sh
 make -C firmware test     # host tests, no camera needed
 make -C firmware sdcard   # first run downloads ~370 MB, result in firmware/out/sdcard/
-make -C firmware pcl-host # the Connect Local client on this machine, for tests/pcl-e2e.sh
+make -C firmware pcl-host # the Connect Local client on this machine, for tests/pcl-e2e.sh and tests/update-e2e.sh
 ```
 
 Mbed TLS 3.6 (TLS client) and jsmn (JSON) are fetched at pinned commits into
@@ -116,6 +129,9 @@ pinned commit into `firmware/.sdk/` (not part of this repository). At run time
   Before pairing they can only ask to be paired, at most 8 cameras at a
   time, and nothing about them is stored. Keep Connect Local inside your
   network.
+- Updates are signed in GitHub Actions on a published release; the camera
+  accepts only packages that match the key on its card and are newer than
+  what it runs.
 - Details: [docs/security-notes.md](docs/security-notes.md).
 
 ## Roadmap
@@ -124,7 +140,7 @@ pinned commit into `firmware/.sdk/` (not part of this repository). At run time
 2. Camera setup page in Connect Local; pairing, status, settings, logs and
    restart from Connect Local (this version).
 3. Preview in Connect Local, night mode.
-4. Signed updates with fallback to the previous version.
+4. Signed updates with fallback to the previous version (0.3.0).
 5. RTSP video.
 
 ## Credits

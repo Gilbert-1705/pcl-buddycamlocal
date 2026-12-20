@@ -26,7 +26,7 @@ import (
 
 const (
 	name    = "buddycamlocal"
-	release = extension.Version("0.2.3")
+	release = extension.Version("0.3.0")
 )
 
 //go:embed openapi.json
@@ -77,13 +77,30 @@ func run() error {
 				Serves:   []wirerpc.Method{wirerpc.MethodConfigure},
 			}, openapi)
 		},
-		// No options: everything is set per camera on the page.
-		wirerpc.MethodConfigure: wirerpc.Configure(func(context.Context, struct{}) error { return nil }),
+		// One option, the key update packages are signed with; everything
+		// else is set per camera on the page.
+		wirerpc.MethodConfigure: wirerpc.ConfigureGranted(func(_ context.Context, held options, grants wirerpc.Grants) error {
+			key, err := cam.ParseUpdateKey(held.UpdatePublicKey)
+			if err != nil {
+				return err
+			}
+
+			svc.SetUpdates(grants.Data, key)
+
+			return nil
+		}),
 		wirerpc.MethodShutdown: func(context.Context, wirerpc.Call) (any, error) { return nil, nil },
 		routesapi.MethodServe:  routesapi.Serve(svc.Handler()),
 	})
 
 	return conn.Serve(ctx)
+}
+
+// options are the module's options (module.yaml).
+type options struct {
+	// UpdatePublicKey is the ECDSA P-384 public key update packages are
+	// signed with, PEM or base64 DER. Empty: no updates.
+	UpdatePublicKey string `json:"update_public_key"`
 }
 
 // records adapts the host's record store to cam.Store.

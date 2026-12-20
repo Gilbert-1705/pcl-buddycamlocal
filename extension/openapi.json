@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "BuddyCam Local",
-    "version": "0.2.3",
+    "version": "0.3.0",
     "description": "Device and page API of BuddyCam Local. See docs/device-api.md."
   },
   "paths": {
@@ -389,6 +389,212 @@
             }
           }
         ]
+      }
+    },
+    "/device/v1/update/chunk": {
+      "post": {
+        "operationId": "deviceUpdateChunk",
+        "summary": "Fetch part of an update",
+        "description": "Public route, paired cameras only (key checked). Up to 64 KiB of the package offered to this camera, from offset.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "camera": {
+                    "type": "string"
+                  },
+                  "key": {
+                    "type": "string"
+                  },
+                  "sha256": {
+                    "type": "string"
+                  },
+                  "offset": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The bytes",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Refused",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/device/v1/update/result": {
+      "post": {
+        "operationId": "deviceUpdateResult",
+        "summary": "Report an update",
+        "description": "Public route, paired cameras only (key checked). What came of an offered update; the offer then goes.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "camera": {
+                    "type": "string"
+                  },
+                  "key": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "string"
+                  },
+                  "ok": {
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kept"
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cameras/{id}/update": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "operationId": "uploadUpdate",
+        "summary": "Upload a camera update",
+        "description": "Staged upload of a signed package (.bclup); only the person who paired the camera. The package is checked (signature with update_public_key, SHA-256, file list) and offered to the camera.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Offered"
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Refused",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "withdrawUpdate",
+        "summary": "Withdraw an update offer",
+        "description": "Only the person who paired the camera.",
+        "responses": {
+          "204": {
+            "description": "Withdrawn"
+          },
+          "403": {
+            "description": "Refused",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
       }
     }
   }

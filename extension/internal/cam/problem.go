@@ -10,19 +10,23 @@ import (
 // The codes of the device and page API (docs/device-api.md). They do not
 // change meaning.
 const (
-	CodeBadRequest       = "camera/BAD_REQUEST"
-	CodePairingRequired  = "camera/PAIRING_REQUIRED"
-	CodeKeyRefused       = "camera/KEY_REFUSED"
-	CodeUnknownCamera    = "camera/UNKNOWN_CAMERA"
-	CodeWrongPairingCode = "camera/WRONG_PAIRING_CODE"
-	CodePairingLocked    = "camera/PAIRING_LOCKED"
-	CodeNoPairing        = "camera/NO_PAIRING"
-	CodeAlreadyPaired    = "camera/ALREADY_PAIRED"
-	CodeNotYourPairing   = "camera/NOT_YOUR_PAIRING"
-	CodeBadSetting       = "camera/BAD_SETTING"
-	CodeOffline          = "camera/OFFLINE"
-	CodeStoreUnavailable = "camera/STORE_UNAVAILABLE"
-	CodeTooManyUnpaired  = "camera/TOO_MANY_UNPAIRED"
+	CodeBadRequest        = "camera/BAD_REQUEST"
+	CodePairingRequired   = "camera/PAIRING_REQUIRED"
+	CodeKeyRefused        = "camera/KEY_REFUSED"
+	CodeUnknownCamera     = "camera/UNKNOWN_CAMERA"
+	CodeWrongPairingCode  = "camera/WRONG_PAIRING_CODE"
+	CodePairingLocked     = "camera/PAIRING_LOCKED"
+	CodeNoPairing         = "camera/NO_PAIRING"
+	CodeAlreadyPaired     = "camera/ALREADY_PAIRED"
+	CodeNotYourPairing    = "camera/NOT_YOUR_PAIRING"
+	CodeBadSetting        = "camera/BAD_SETTING"
+	CodeOffline           = "camera/OFFLINE"
+	CodeStoreUnavailable  = "camera/STORE_UNAVAILABLE"
+	CodeTooManyUnpaired   = "camera/TOO_MANY_UNPAIRED"
+	CodeUpdateUnavailable = "camera/UPDATE_UNAVAILABLE"
+	CodeUpdateKeyMissing  = "camera/UPDATE_KEY_MISSING"
+	CodeBadUpdate         = "camera/BAD_UPDATE"
+	CodeNoUpdateOffer     = "camera/NO_UPDATE_OFFER"
 )
 
 // Problem is an RFC 9457 problem+json body.

@@ -17,6 +17,7 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -27,6 +28,7 @@
 #include "camera.h"
 #include "server.h"
 #include "tls.h"
+#include "update.h"
 #endif
 
 #ifndef BCL_VERSION
@@ -386,24 +388,28 @@ int pcl_settings_text(const struct jr *answer, int rev, const struct config *bas
 /* ------------------------------------------------------------ the client */
 
 /* Write a small file so that a power cut leaves the old or the new one. */
-static int write_file(const char *name, const char *text)
+static int write_bytes(const char *name, const void *data, size_t len)
 {
 	char p[192], tmp[200];
 	int fd, ok;
-	size_t len = strlen(text);
 
 	path(p, sizeof(p), name);
 	snprintf(tmp, sizeof(tmp), "%s.new", p);
 	fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0600);
 	if (fd < 0)
 		return -1;
-	ok = write(fd, text, len) == (ssize_t)len && fsync(fd) == 0;
+	ok = write(fd, data, len) == (ssize_t)len && fsync(fd) == 0;
 	close(fd);
 	if (!ok || rename(tmp, p)) {
 		unlink(tmp);
 		return -1;
 	}
 	return 0;
+}
+
+static int write_file(const char *name, const char *text)
+{
+	return write_bytes(name, text, strlen(text));
 }
 
 static pthread_t thread;
@@ -764,6 +770,201 @@ out:
 	free(body);
 }
 
+/* ------------------------------------------------------------ updates */
+
+static int trial;               /* this camd runs on trial after an update */
+static struct timespec trial_from;
+static char failed_ver[24], failed_why[128]; /* a rolled-back update to report */
+static char refused_sha[65];    /* an offer already refused: not again */
+
+static void read_update_state(void)
+{
+	char p[192], line[200];
+	FILE *f;
+
+	path(p, sizeof(p), "update/TRIAL");
+	if ((f = fopen(p, "r"))) {
+		char ver[24] = "";
+		if (fgets(line, sizeof(line), f) && sscanf(line, "%23s", ver) == 1 && !strcmp(ver, BCL_VERSION)) {
+			trial = 1;
+			clock_gettime(CLOCK_MONOTONIC, &trial_from);
+			LOG("pcl: update to %s on trial: it must reach Connect Local within %d s", ver, UPDATE_TRIAL_S);
+		}
+		fclose(f);
+	}
+	path(p, sizeof(p), "update/FAILED");
+	if ((f = fopen(p, "r"))) {
+		if (fgets(line, sizeof(line), f)) {
+			line[strcspn(line, "\n")] = '\0';
+			char *sp = strchr(line, ' ');
+			if (sp) {
+				*sp = '\0';
+				snprintf(failed_ver, sizeof(failed_ver), "%.23s", line);
+				snprintf(failed_why, sizeof(failed_why), "%.127s", sp + 1);
+			}
+		}
+		fclose(f);
+	}
+}
+
+static int report_update(const char *version, int ok, const char *why, char *ans, size_t anscap)
+{
+	char body[512], *abody;
+	size_t alen;
+	struct jw w;
+	int status;
+
+	jw_init(&w, body, sizeof(body));
+	jw_open(&w);
+	jw_str(&w, "camera", id.camera);
+	jw_str(&w, "key", id.key);
+	jw_str(&w, "version", version);
+	jw_key(&w, "ok");
+	if (w.len + 6 < w.cap) { /* a bare true/false */
+		strcpy(w.buf + w.len, ok ? "true" : "false");
+		w.len += ok ? 4 : 5;
+	}
+	if (why && why[0])
+		jw_str(&w, "reason", why);
+	jw_close(&w);
+	status = jw_ok(&w) ? call("update/result", body, w.len, ans, anscap, &abody, &alen) : -1;
+	memset(body, 0, sizeof(body));
+	return status == 200 ? 0 : -1;
+}
+
+/* After a 200 from Connect Local: confirm a trial, report a rollback. */
+static void settle_update(char *ans, size_t anscap)
+{
+	char p[192];
+
+	if (trial && report_update(BCL_VERSION, 1, NULL, ans, anscap) == 0) {
+		path(p, sizeof(p), "update/TRIAL");
+		unlink(p);
+		trial = 0;
+		LOG("pcl: update to %s confirmed", BCL_VERSION);
+	}
+	if (failed_ver[0] && report_update(failed_ver, 0, failed_why, ans, anscap) == 0) {
+		path(p, sizeof(p), "update/FAILED");
+		unlink(p);
+		failed_ver[0] = '\0';
+	}
+}
+
+/* The new camd had its time and did not reach Connect Local: give up. */
+static int trial_over(void)
+{
+	struct timespec now;
+
+	if (!trial)
+		return 0;
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	if (now.tv_sec - trial_from.tv_sec <= UPDATE_TRIAL_S)
+		return 0;
+	ERR("pcl: the update did not reach Connect Local within %d s; back to the old version", UPDATE_TRIAL_S);
+	atomic_store(&exit_code, UPDATE_TRIAL_EXIT);
+	return 1;
+}
+
+struct offer {
+	char version[24], sha256[65], signature[200];
+	long long size;
+};
+
+static int keep_file(const char *name, const unsigned char *data, size_t n, void *arg)
+{
+	char rel[64];
+
+	(void)arg;
+	snprintf(rel, sizeof(rel), "update/%s", name);
+	return write_bytes(rel, data, n);
+}
+
+/* Fetch, check and stage an offered update; on success camd exits for the
+ * boot script to swap the files in. */
+static void take_update(const struct offer *o)
+{
+	char pub[192], sum[65], body[512], *abody;
+	const char *why = NULL;
+	unsigned char *pkg = NULL;
+	char *ans = NULL;
+	size_t alen;
+	long long got = 0;
+
+	if (!strcmp(refused_sha, o->sha256))
+		return;
+	snprintf(refused_sha, sizeof(refused_sha), "%s", o->sha256); /* unless it works out */
+	LOG("pcl: update to %s offered (%lld bytes)", o->version, o->size);
+
+	if (update_newer(o->version, BCL_VERSION) != 1) {
+		why = "not newer than the running version";
+		goto refuse;
+	}
+	if (o->size < 1 || o->size > UPDATE_MAX) {
+		why = "the package size is out of range";
+		goto refuse;
+	}
+	path(pub, sizeof(pub), "update.pub");
+	if (update_verify(pub, o->version, (long)o->size, o->sha256, o->signature, &why))
+		goto refuse;
+
+	pkg = malloc((size_t)o->size);
+	ans = malloc(ANSWER_MAX + (64 << 10));
+	if (!pkg || !ans) {
+		why = "not enough memory";
+		goto refuse;
+	}
+	while (got < o->size) {
+		struct jw w;
+		int status;
+
+		jw_init(&w, body, sizeof(body));
+		jw_open(&w);
+		jw_str(&w, "camera", id.camera);
+		jw_str(&w, "key", id.key);
+		jw_str(&w, "sha256", o->sha256);
+		jw_int(&w, "offset", got);
+		jw_close(&w);
+		status = jw_ok(&w) ? call("update/chunk", body, w.len, ans, ANSWER_MAX + (64 << 10), &abody, &alen) : -1;
+		memset(body, 0, sizeof(body));
+		if (status != 200 || alen == 0 || (long long)alen > o->size - got) {
+			why = "the download broke off";
+			goto refuse;
+		}
+		memcpy(pkg + got, abody, alen);
+		got += (long long)alen;
+	}
+	update_sha256(pkg, (size_t)o->size, sum);
+	if (strcmp(sum, o->sha256)) {
+		why = "the package does not match its SHA-256";
+		goto refuse;
+	}
+	{
+		char p[192];
+		path(p, sizeof(p), "update");
+		mkdir(p, 0700);
+	}
+	if (update_walk(pkg, (size_t)o->size, o->version, keep_file, NULL, &why))
+		goto refuse;
+	if (write_file("update/READY", o->version)) {
+		why = "the card could not be written";
+		goto refuse;
+	}
+	refused_sha[0] = '\0';
+	LOG("pcl: update to %s checked and on the card; restarting to apply it", o->version);
+	free(pkg);
+	free(ans);
+	atomic_store(&exit_code, UPDATE_EXIT);
+	return;
+refuse:
+	ERR("pcl: update to %s refused: %s", o->version, why);
+	{
+		char small[4096];
+		report_update(o->version, 0, why, ans ? ans : small, ans ? ANSWER_MAX + (64 << 10) : sizeof(small));
+	}
+	free(pkg);
+	free(ans);
+}
+
 /* hello until paired, then state every 10 s */
 static void *loop(void *arg)
 {
@@ -779,6 +980,9 @@ static void *loop(void *arg)
 		struct jw w;
 		int status, fresh_code;
 		char ip[INET_ADDRSTRLEN];
+
+		if (trial_over())
+			break;
 
 		/* nothing to try before the network is up */
 		if (own_ip(ip, sizeof(ip)) == 0) {
@@ -843,10 +1047,21 @@ static void *loop(void *arg)
 						atomic_store(&exit_code, PCL_EXIT_RESTART);
 					}
 				}
+				struct offer up = { "", "", "", 0 };
+				struct jr u = r;
+				int has_update = jr_enter(&u, "update") == 0 &&
+						 jr_string(&u, jr_find(&u, "version"), up.version, sizeof(up.version)) == 0 &&
+						 jr_string(&u, jr_find(&u, "sha256"), up.sha256, sizeof(up.sha256)) == 0 &&
+						 jr_string(&u, jr_find(&u, "signature"), up.signature, sizeof(up.signature)) == 0 &&
+						 jr_long(&u, jr_find(&u, "size"), &up.size) == 0;
 				if (want_log) {
 					upload_log(request, ans, ANSWER_MAX);
 					snprintf(sent_log, sizeof(sent_log), "%s", request);
 				}
+				if (hello_done && (trial || failed_ver[0]))
+					settle_update(ans, ANSWER_MAX);
+				if (has_update && !trial && !atomic_load(&exit_code))
+					take_update(&up);
 			}
 		} else if (status == 403) {
 			problem_code(abody, alen, pcode, sizeof(pcode), &fresh_code);
@@ -886,7 +1101,7 @@ static void *loop(void *arg)
 		} else {
 			wait = 30;
 		}
-		for (int i = 0; i < wait * 5 && !atomic_load(&stopping) && !atomic_load(&exit_code); i++)
+		for (int i = 0; i < wait * 5 && !atomic_load(&stopping) && !atomic_load(&exit_code) && !trial_over(); i++)
 			usleep(200 * 1000);
 	}
 	free(ans);
@@ -924,6 +1139,7 @@ int pcl_start(void)
 	}
 	if (load_id())
 		return -1;
+	read_update_state();
 	pthread_attr_init(&attr);
 	pthread_attr_setstacksize(&attr, 256 * 1024);
 	if (pthread_create(&thread, &attr, loop, NULL)) {

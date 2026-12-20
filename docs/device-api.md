@@ -14,7 +14,7 @@ The camera always asks; Connect Local never connects to the camera. Status,
 settings, log requests and restarts travel in the answers to the camera's
 regular `state` call. Nothing on the camera listens for management.
 
-The three device routes are public (`routes.public` in module.yaml, approved
+The device routes (three, five since 0.3.0) are public (`routes.public` in module.yaml, approved
 by the operator at install): a camera has no account and needs no token.
 Every body names the `camera` and carries its `key`: 64 lower-case hex digits
 the camera made at random and keeps on its card. Before pairing, a request
@@ -96,13 +96,17 @@ Every 10 s.
 Answer, every field optional:
 
 ```json
-{ "settings_rev": 5, "settings": { … }, "log": "lg_9c1e…", "restart": "camd" }
+{ "settings_rev": 5, "settings": { … }, "log": "lg_9c1e…", "restart": "camd",
+  "update": { "version": "0.3.1", "size": 230000, "sha256": "<64 hex>",
+              "signature": "<base64 DER>" } }
 ```
 
 - `settings`: apply, then report the new `settings_rev` in the next `state`.
   A refused setting is reported in `status.settings_error` (keys only).
 - `log`: upload the logs with this request id (below).
 - `restart`: `camd` (the daemon) or `camera` (reboot). Sent once.
+- `update` (since 0.3.0): a signed package is offered; sent until the camera
+  reports on it or runs that version. See [updates.md](updates.md).
 
 ### `POST /device/v1/log`
 
@@ -113,6 +117,24 @@ Answer, every field optional:
 
 The logs hold no passwords or tokens by design. The module keeps the last
 upload per camera for the page, at most 64 KiB each, and drops it after a day.
+
+### `POST /device/v1/update/chunk` (since 0.3.0)
+
+```json
+{ "camera": "cam_…", "key": "<64 hex>", "sha256": "<64 hex>", "offset": 0 }
+```
+
+Answer: up to 64 KiB of the offered package from `offset`, as
+`application/octet-stream`. Only the package offered to this camera.
+
+### `POST /device/v1/update/result` (since 0.3.0)
+
+```json
+{ "camera": "cam_…", "key": "<64 hex>", "version": "0.3.1", "ok": false,
+  "reason": "signature does not match buddycam/update.pub" }
+```
+
+Kept for the page; an offer of that version goes away.
 
 ## On the camera
 
@@ -163,6 +185,11 @@ that it applied it; afterwards the module keeps only "set on <date>".
 | `POST /cameras/{id}/restart` | `{ "what": "camd" | "camera" }`; only the person who paired |
 | `POST /cameras/{id}/pair`, `DELETE /cameras/{id}/pair` | as above |
 | `DELETE /cameras/{id}` | forget an unpaired camera |
+| `PUT /cameras/{id}/update` | upload a `.bclup` (staged, at most 4 MiB); only the person who paired |
+| `DELETE /cameras/{id}/update` | withdraw the offer; only the person who paired |
+
+`GET /cameras` also says whether updates are set up (`updates`) and, per
+camera, the offer and the last result (`update`).
 
 ## Error codes
 
@@ -180,3 +207,7 @@ that it applied it; afterwards the module keeps only "set on <date>".
 | `camera/BAD_SETTING` | 400 | (page) `params.key` names the setting |
 | `camera/OFFLINE` | 409 | (page) log or restart asked of a camera not seen for 30 s |
 | `camera/STORE_UNAVAILABLE` | 503 | the record store did not answer |
+| `camera/UPDATE_UNAVAILABLE` | 503 | (page) the module has no data folder |
+| `camera/UPDATE_KEY_MISSING` | 503 | (page) `update_public_key` is not set |
+| `camera/BAD_UPDATE` | 400 | (page) package refused; `detail` says why |
+| `camera/NO_UPDATE_OFFER` | 404 | no such package offered to this camera |

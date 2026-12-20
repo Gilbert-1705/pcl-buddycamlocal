@@ -65,19 +65,19 @@ type lockout struct {
 }
 
 const (
-	pairFor      = 10 * time.Minute
+	pairFor = 10 * time.Minute
 	// maxPending bounds the cameras asking to be paired at one time. The
 	// requests need no credential, so anyone who reaches the server could
 	// ask; more cameras than this have to wait until one is paired, dropped
 	// or gone for ten minutes.
-	maxPending = 8
+	maxPending   = 8
 	pairAttempts = 5
 	pairLockFor  = 10 * time.Minute
 )
 
 var (
 	cameraKey = regexp.MustCompile(`^[0-9a-f]{64}$`)
-	pairCode   = regexp.MustCompile(`^[0-9]{6}$`)
+	pairCode  = regexp.MustCompile(`^[0-9]{6}$`)
 )
 
 func keyHash(key string) [32]byte { return sha256.Sum256([]byte(key)) }

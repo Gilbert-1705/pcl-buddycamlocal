@@ -14,6 +14,7 @@
 #include "json.h"
 #include "overlay.h"
 #include "pcl.h"
+#include "update.h"
 
 const char *log_clock(void) { return "00:00:00"; }
 
@@ -405,6 +406,54 @@ static void test_pcl(void)
 	CHECK(!strstr(text, "\nled=") && !strcmp(refused, "still_user"));
 }
 
+static int count_files(const char *name, const unsigned char *data, size_t n, void *arg)
+{
+	(void)name; (void)data; (void)n;
+	(*(int *)arg)++;
+	return 0;
+}
+
+static void test_update(void)
+{
+	const char *why = NULL;
+	char msg[200];
+	int files = 0;
+
+	CHECK(update_newer("0.3.0", "0.2.2") == 1);
+	CHECK(update_newer("0.10.0", "0.9.9") == 1);
+	CHECK(update_newer("1.0.0", "0.99.99") == 1);
+	CHECK(update_newer("0.2.2", "0.2.2") == 0);
+	CHECK(update_newer("0.2.1", "0.2.2") == 0);
+	CHECK(update_newer("0.3", "0.2.2") == -1);
+	CHECK(update_newer("0.3.0-rc1", "0.2.2") == -1);
+	CHECK(update_newer("12345.0.0", "0.2.2") == -1);
+	CHECK(update_newer("", "0.2.2") == -1);
+
+	static const unsigned char good[] = "camd 8\n\x7f" "ELF\x01\x01zz" "lp_app.sh 14\n#!/bin/sh\necho" "VERSION 6\n0.3.0\n";
+	CHECK(update_walk(good, sizeof(good) - 1, "0.3.0", count_files, &files, &why) == 0 && files == 3);
+	CHECK(update_walk(good, sizeof(good) - 1, "0.3.1", NULL, NULL, &why) == -1); /* VERSION differs */
+
+	static const unsigned char nocamd[] = "VERSION 6\n0.3.0\n";
+	CHECK(update_walk(nocamd, sizeof(nocamd) - 1, "0.3.0", NULL, NULL, &why) == -1);
+	static const unsigned char foreign[] = "camd 6\n\x7f" "ELF\x01\x01" "camera.conf 3\nx=1";
+	CHECK(update_walk(foreign, sizeof(foreign) - 1, "0.3.0", NULL, NULL, &why) == -1);
+	static const unsigned char path[] = "camd 6\n\x7f" "ELF\x01\x01" "../camd 6\n\x7f" "ELF\x01\x01";
+	CHECK(update_walk(path, sizeof(path) - 1, "0.3.0", NULL, NULL, &why) == -1);
+	static const unsigned char twice[] = "camd 6\n\x7f" "ELF\x01\x01" "camd 6\n\x7f" "ELF\x01\x01";
+	CHECK(update_walk(twice, sizeof(twice) - 1, "0.3.0", NULL, NULL, &why) == -1);
+	static const unsigned char notelf[] = "camd 6\n#!/bin/";
+	CHECK(update_walk(notelf, sizeof(notelf) - 1, "0.3.0", NULL, NULL, &why) == -1);
+	static const unsigned char toolong[] = "camd 999\n\x7f" "ELF\x01\x01";
+	CHECK(update_walk(toolong, sizeof(toolong) - 1, "0.3.0", NULL, NULL, &why) == -1);
+	static const unsigned char negative[] = "camd -1\n";
+	CHECK(update_walk(negative, sizeof(negative) - 1, "0.3.0", NULL, NULL, &why) == -1);
+	static const unsigned char noheader[] = "camd";
+	CHECK(update_walk(noheader, sizeof(noheader) - 1, "0.3.0", NULL, NULL, &why) == -1);
+
+	CHECK(update_message(msg, sizeof(msg), "0.3.0", 12, "ab") > 0 &&
+	      !strcmp(msg, "pcl-buddycamlocal update v1\nversion=0.3.0\nsize=12\nsha256=ab\n"));
+}
+
 int main(void)
 {
 	test_long_line();
@@ -416,6 +465,7 @@ int main(void)
 	test_json();
 	test_overlay();
 	test_pcl();
+	test_update();
 	printf("%d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;
 }

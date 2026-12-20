@@ -142,6 +142,72 @@ EOF
 fi
 unset psk psk_line
 
+# ------------------------------------------------------------------ updates ---
+# camd stages a checked update in $HOME_DIR/update/ and exits with 5; these
+# swap it in and, if the new camd does not prove itself, put the old files
+# back (docs/updates.md). Kept between markers for tests/bootscript.sh.
+# update-begin
+UPD=$HOME_DIR/update
+
+# apply_update: 0 = camd swapped, 2 = also lp_app.sh (restart the camera),
+# 1 = nothing applied.
+apply_update() {
+    [ -f "$UPD/READY" ] && [ -f "$UPD/camd" ] || { rm -f "$UPD/READY"; return 1; }
+    read -r ver < "$UPD/READY"
+    case $ver in ''|*[!0-9.]*) ver=unknown ;; esac
+    script=0
+    if [ -f "$UPD/lp_app.sh" ]; then
+        if ! sh -n "$UPD/lp_app.sh" 2>/dev/null; then
+            printf '%s %s\n' "$ver" "the new lp_app.sh does not parse" > "$UPD/FAILED"
+            rm -f "$UPD/READY" "$UPD/camd" "$UPD/lp_app.sh" "$UPD/VERSION"
+            return 1
+        fi
+        script=1
+    fi
+    cp -f "$HOME_DIR/bin/camd" "$HOME_DIR/bin/camd.prev" || return 1
+    cp -f "$HOME_DIR/VERSION" "$HOME_DIR/VERSION.prev" 2>/dev/null
+    if [ $script = 1 ]; then cp -f "$CARD/lp_app.sh" "$HOME_DIR/lp_app.sh.prev" || return 1; fi
+    sync
+    mv -f "$UPD/camd" "$HOME_DIR/bin/camd" || return 1
+    [ -f "$UPD/VERSION" ] && mv -f "$UPD/VERSION" "$HOME_DIR/VERSION"
+    [ $script = 1 ] && mv -f "$UPD/lp_app.sh" "$CARD/lp_app.sh"
+    printf '%s 0 %s\n' "$ver" "$script" > "$UPD/TRIAL"
+    rm -f "$UPD/READY"
+    sync
+    [ $script = 1 ] && return 2
+    return 0
+}
+
+# rollback REASON: the files from before the update; 0 or 2 as apply_update.
+rollback() {
+    read -r ver starts script < "$UPD/TRIAL" 2>/dev/null
+    [ -f "$HOME_DIR/bin/camd.prev" ] && cp -f "$HOME_DIR/bin/camd.prev" "$HOME_DIR/bin/camd"
+    [ -f "$HOME_DIR/VERSION.prev" ] && cp -f "$HOME_DIR/VERSION.prev" "$HOME_DIR/VERSION"
+    if [ "$script" = 1 ] && [ -f "$HOME_DIR/lp_app.sh.prev" ]; then
+        cp -f "$HOME_DIR/lp_app.sh.prev" "$CARD/lp_app.sh"
+    fi
+    printf '%s %s\n' "$ver" "$1" > "$UPD/FAILED"
+    rm -f "$UPD/TRIAL"
+    sync
+    [ "$script" = 1 ] && return 2
+    return 0
+}
+
+# trial_start: before each start of camd on trial; 1 if it failed too often
+# and was rolled back (then 0 or 2 is in $rolled).
+trial_start() {
+    [ -f "$UPD/TRIAL" ] || return 0
+    read -r ver starts script < "$UPD/TRIAL"
+    starts=$((starts + 1))
+    if [ "$starts" -gt 3 ]; then
+        rollback "camd $ver did not keep running"; rolled=$?
+        return 1
+    fi
+    printf '%s %s %s\n' "$ver" "$starts" "$script" > "$UPD/TRIAL"
+    return 0
+}
+# update-end
+
 # --------------------------------------------------------------------- camd ---
 # Started before the network is up; it does not need it to start. Its log is
 # capped at 1 MB (one old copy kept).
@@ -150,6 +216,12 @@ led_off() { [ -e /sys/class/gpio/gpio56/value ] && echo 0 > /sys/class/gpio/gpio
     pause=2
     while true; do
         [ -f "$CAMD_LOG" ] && [ "$(wc -c < "$CAMD_LOG")" -gt 1048576 ] && mv -f "$CAMD_LOG" "$CAMD_LOG.1"
+        if ! trial_start; then
+            say "update: camd did not keep running; back to the previous version" >> "$CAMD_LOG"
+            [ "$rolled" = 2 ] && { sync; reboot; sleep 30; }
+        fi
+        # the card's camd, also after an update
+        cp "$HOME_DIR/bin/camd" "$RUN/bin/camd" && chmod 755 "$RUN/bin/camd"
         began=$(cut -d. -f1 /proc/uptime)
         "$RUN/bin/camd" -c "$CONF" -d "$HOME_DIR" >> "$CAMD_LOG" 2>&1 < /dev/null
         rc=$?
@@ -162,8 +234,22 @@ led_off() { [ -e /sys/class/gpio/gpio56/value ] && echo 0 > /sys/class/gpio/gpio
             sync; sleep 1; reboot
             sleep 30
         fi
+        # 5: an update is on the card; 6: the update did not reach Connect Local
+        if [ $rc -eq 5 ]; then
+            apply_update; applied=$?
+            case $applied in
+                0) say "update: camd $(cat "$HOME_DIR/VERSION") swapped in, on trial" >> "$CAMD_LOG" ;;
+                2) say "update: camd and lp_app.sh swapped in; restarting the camera" >> "$CAMD_LOG"
+                   sync; sleep 1; reboot; sleep 30 ;;
+                *) say "update: not applied" >> "$CAMD_LOG" ;;
+            esac
+        elif [ $rc -eq 6 ]; then
+            rollback "camd did not reach Connect Local in time"; rolled=$?
+            say "update: back to the previous version" >> "$CAMD_LOG"
+            [ "$rolled" = 2 ] && { sync; sleep 1; reboot; sleep 30; }
+        fi
         # ran for a while or asked to: restart soon; crashed quickly: wait longer, up to a minute
-        if [ $rc -eq 3 ]; then pause=1
+        if [ $rc -eq 3 ] || [ $rc -eq 5 ] || [ $rc -eq 6 ]; then pause=1
         elif [ $ran -gt 60 ]; then pause=2
         else pause=$((pause * 2)); [ $pause -gt 60 ] && pause=60; fi
         sleep $pause

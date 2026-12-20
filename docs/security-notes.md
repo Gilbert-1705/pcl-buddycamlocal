@@ -31,7 +31,7 @@ requests and restarts travel in the answers to the camera's own requests.
 - **Connect Local only over verified TLS.** The camera sends its key only
   to a server whose certificate matches `pcl_pin` (SHA-256) or chains to
   `buddycam/pcl-ca.pem`. There is no switch to skip the check.
-- **Paired, no token (since 0.2.1).** The cameras' three routes are public
+- **Paired, no token (since 0.2.1).** The cameras' routes are public
   in Connect Local (approved at install): a camera has no account. Before
   pairing it can only ask to be paired; the module keeps such a request in
   memory for ten minutes, at most 8 at a time, and stores nothing about the
@@ -49,6 +49,22 @@ requests and restarts travel in the answers to the camera's own requests.
   from the page is kept by the module only until the camera reports it
   applied.
 - **Only the pairer may change.** Other operators may look and fetch logs.
+- **Signed updates (since 0.3.0).** The camera installs only a package whose
+  ECDSA P-384 signature checks out against `buddycam/update.pub` on its card,
+  whose SHA-256 matches, that holds only `camd`, `VERSION` and `lp_app.sh`,
+  and whose version is newer than its own. The module checks the same before
+  it offers a package, and offers it only to the camera the pairer chose. The
+  key on the card cannot be changed by an update. The previous version stays
+  on the card until the new one has reached Connect Local; otherwise the
+  start script puts it back (details: [updates.md](updates.md)).
+- **Signing key in GitHub (since 0.3.0).** Unlike my Spool Station, whose
+  update key never leaves my computer, this project signs in GitHub Actions:
+  the private key is the repository secret `BCL_UPDATE_KEY`, used only by the
+  release workflow on a release I publish. Whoever can push workflows to the
+  repository or publish releases can sign. That is the price for releases
+  that are built and signed in one place. Keep write access to the
+  repository to yourself and the account behind two-factor sign-in. If the key leaks: new key, new `update.pub` on
+  every card by hand.
 - **TLS from a maintained library.** Mbed TLS 3.6 LTS at a pinned commit,
   configured for a TLS 1.2 client only (ECDHE with AES-GCM or
   ChaCha20-Poly1305). With `pcl_pin` the chain is not checked, the server's
@@ -86,4 +102,12 @@ requests and restarts travel in the answers to the camera's own requests.
 - The Rockchip libraries and the kernel are the camera's own and cannot be
   checked or updated by this project.
 - The boot script's checks were tested with dash, not with the camera's
-  BusyBox shell.
+  BusyBox shell. The same holds for its update and rollback steps.
+- The update fallback does not catch a power cut while files are moved, or
+  a new `lp_app.sh` that fails before its update block. Then the card has to
+  be written again on a computer.
+- A signed package is valid for every camera with that key, forever: the
+  camera refuses older and equal versions, but nothing revokes a package.
+- The signing job uses no GitHub environment with required reviewers
+  (for private repositories that depends on the GitHub plan): publishing a
+  release is the only approval.

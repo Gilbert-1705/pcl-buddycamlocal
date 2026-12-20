@@ -17,6 +17,7 @@
 #include "config.h"
 #include "log.h"
 #include "pcl.h"
+#include "update.h"
 #include "server.h"
 
 #ifndef BCL_VERSION
@@ -120,7 +121,11 @@ int main(int argc, char **argv)
 	while (!atomic_load(&quit) && !pcl_exit_code())
 		usleep(200 * 1000);
 	rc = pcl_exit_code();
-	LOG("stopping%s", rc == PCL_EXIT_REBOOT ? " for a restart of the camera" : rc ? " for a restart" : "");
+	LOG("stopping%s", rc == PCL_EXIT_REBOOT    ? " for a restart of the camera"
+			  : rc == UPDATE_EXIT       ? " to apply an update"
+			  : rc == UPDATE_TRIAL_EXIT ? " to go back to the previous version"
+			  : rc                      ? " for a restart"
+						    : "");
 	pcl_stop();
 out:
 	if (serving)

@@ -180,5 +180,22 @@
   "pcl.trust.pin": "Certificate fingerprint",
   "pcl.trust.ca": "CA certificate on the card",
   "error.pclPinMissing": "Needed: without it the camera trusts no server and never reports. Paste the result of the command below.",
-  "pcl.trust.caNote": "Put your CA certificate (PEM) on the card as buddycam/pcl-ca.pem. The camera then checks the chain and the host name, and needs a time server for the certificate dates. Use the server's host name in the address above, the one its certificate is made for."
+  "pcl.trust.caNote": "Put your CA certificate (PEM) on the card as buddycam/pcl-ca.pem. The camera then checks the chain and the host name, and needs a time server for the certificate dates. Use the server's host name in the address above, the one its certificate is made for.",
+  "update.title": "Firmware update",
+  "update.running": "Running {version}.",
+  "update.waiting": "{version} is offered ({files}, uploaded {at}); the camera fetches and checks it with its next report, then restarts.",
+  "update.scriptWarning": "This update also replaces the boot script lp_app.sh. If the new script does not start, the camera cannot go back on its own: take out the card and copy lp_app.sh from buddycam/lp_app.sh.prev, or the card package, back to its top folder.",
+  "update.done": "{version} installed and reported back ({at}).",
+  "update.failed": "{version} was not installed: {reason} ({at}). The camera runs its previous version.",
+  "update.off": "Updates are off: grant the extension its data directory and set update_public_key (release builds set it).",
+  "update.file": "Update package (.bclup)",
+  "update.upload": "Upload and offer",
+  "update.withdraw": "Withdraw",
+  "update.howto": "Use the .bclup from the project's GitHub release. The camera checks the signature with buddycam/update.pub on its card and takes only newer versions. If the new version does not reach this server within 3 minutes or keeps crashing, the camera goes back to the old one.",
+  "update.offered": "{version} is offered to the camera.",
+  "update.withdrawn": "The offer is withdrawn.",
+  "error.camera/BAD_UPDATE": "The package was refused.",
+  "error.camera/UPDATE_UNAVAILABLE": "Updates are not set up.",
+  "error.camera/UPDATE_KEY_MISSING": "No update key is configured.",
+  "error.camera/NO_UPDATE_OFFER": "Nothing is offered."
 }

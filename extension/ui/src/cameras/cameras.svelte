@@ -30,12 +30,14 @@
   } from '../api';
   import { newPassword, sizes } from '../conf';
   import { heldHost } from '../host';
+  import Update from './update.svelte';
   import Wizard from './wizard.svelte';
 
   const host = heldHost();
   const t = host.t;
 
   let cameras = $state<Camera[] | undefined>(undefined);
+  let updatesOn = $state(false);
   let message = $state('');
   let failed = $state(false);
   let codes = $state<Record<string, string>>({});
@@ -74,7 +76,9 @@
 
   const load = async (): Promise<void> => {
     try {
-      cameras = await readCameras(host.signal);
+      const list = await readCameras(host.signal);
+      cameras = list.cameras;
+      updatesOn = list.updates;
     } catch (error) {
       if (!host.signal.aborted) say(explain(error), true);
     }
@@ -358,6 +362,8 @@
           {:else if c.password_pending}
             <p class="text-caption text-muted-foreground">{t('settings.passwordPending')}</p>
           {/if}
+
+          <Update camera={c} enabled={updatesOn} onchange={() => void load()} />
 
           {#if c.log}
             <p class="text-caption text-muted-foreground">{t('log.from', { at: when(c.log.at) })}</p>

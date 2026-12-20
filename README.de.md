@@ -62,10 +62,22 @@ entkoppeln; alle mit Zugang sehen ihren Status und können die Logs holen.
 Die Kamera ruft immer selbst an; auf ihr lauscht nichts für die Verwaltung.
 Protokoll: [docs/device-api.md](docs/device-api.md).
 
+### Updates (0.3.0)
+
+Wer eine Kamera gekoppelt hat, kann im Tab Cameras ein signiertes Update
+(`.bclup`, aus einem GitHub-Release) für sie hochladen. Die Kamera prüft die
+Signatur mit `buddycam/update.pub` auf ihrer Karte, behält die vorige
+Version und kehrt zu ihr zurück, wenn die neue Connect Local nicht innerhalb
+von drei Minuten erreicht. **Geht ein Update auf eine Weise schief, die das
+nicht abfängt, muss die Karte heraus und am Computer neu beschrieben
+werden.** Updates, die das Startskript ersetzen, sind riskanter; die Seite
+weist vorher darauf hin. Kameras mit 0.2.x brauchen 0.3.0 einmal per Karte.
+Details: [docs/updates.md](docs/updates.md).
+
 Connect Local braucht dafür einen Datensatz-Speicher (`resources.db`, z. B.
 SQLite), wie andere Erweiterungen, die Daten ablegen. Bei der Installation
-die drei öffentlichen Routen der Erweiterung freigeben (`/device/v1/hello`,
-`state`, `log`): Die Kameras haben kein Konto und weisen sich mit dem
+die öffentlichen Routen der Erweiterung freigeben (`/device/v1/hello`,
+`state`, `log`, seit 0.3.0 auch `update/chunk` und `update/result`): Die Kameras haben kein Konto und weisen sich mit dem
 Schlüssel aus, mit dem sie gekoppelt wurden.
 
 ## Installation
@@ -116,6 +128,9 @@ nutzt `camd` die Rockchip-Bibliotheken der Kamera selbst.
   der Kopplung können sie nur um Kopplung bitten, höchstens 8 Kameras
   gleichzeitig, und von ihnen wird nichts gespeichert. Connect Local gehört
   ins eigene Netz.
+- Updates werden bei einem veröffentlichten Release in GitHub Actions
+  signiert; die Kamera nimmt nur Pakete an, die zum Schlüssel auf ihrer
+  Karte passen und neuer sind als ihre Version.
 - Details: [docs/security-notes.md](docs/security-notes.md).
 
 ## Fahrplan
@@ -124,7 +139,7 @@ nutzt `camd` die Rockchip-Bibliotheken der Kamera selbst.
 2. Seite zum Einrichten in Connect Local; Kopplung, Status, Einstellungen,
    Logs und Neustart aus Connect Local (diese Version).
 3. Vorschau in Connect Local, Nachtmodus.
-4. Signierte Updates mit Rückfall auf die vorige Version.
+4. Signierte Updates mit Rückfall auf die vorige Version (0.3.0).
 5. RTSP-Video.
 
 ## Danksagung

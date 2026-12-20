@@ -6,20 +6,20 @@
 # settings, logs, restart) and fills in camera.conf for a camera's SD card.
 #
 # The cameras ask, the module answers: it makes no connection of its own
-# (no egress, no ports). The cameras' three routes are public (approved at
+# (no egress, no ports). The cameras' five routes are public (approved at
 # install): a camera has no account. It proves itself with the key it was
 # paired with; before pairing it can only ask to be paired, and a signed-in
 # person decides with the code in its picture.
 #
 # Install (see README.md):
-#   prusa-connect module add github.com/gilbert-1705/pcl-buddycamlocal@0.2.3 -from <release> -approve
+#   prusa-connect module add github.com/gilbert-1705/pcl-buddycamlocal@0.3.0 -from <release> -approve
 
 name: buddycamlocal
 title: BuddyCam Local
 summary: Manages Buddy3D cameras running the BuddyCam Local firmware. Pairs them with Connect Local, shows their status and logs, changes their settings and restarts them, and fills in the settings file for a camera's SD card.
 codeowner: Gilbert-1705
 kind: sink
-version: 0.2.3
+version: 0.3.0
 license: MIT
 contract_major: 1
 openapi: openapi.json
@@ -48,6 +48,28 @@ routes:
       path: /device/v1/state
     - method: POST
       path: /device/v1/log
+    - method: POST
+      path: /device/v1/update/chunk
+    - method: POST
+      path: /device/v1/update/result
+  staged:
+    # An update package (camd, lp_app.sh, VERSION; under 1 MiB) uploaded on
+    # the page. Only the person who paired the camera may upload for it.
+    - method: PUT
+      path: /cameras/{id}/update
+      max_mib: 4
+      title: Upload a camera update
+
+needs:
+  # One writable directory: update packages are kept there until every
+  # camera they are offered to has taken them.
+  data: true
+
+options:
+  - key: update_public_key
+    type: string
+    default: ""
+    summary: ECDSA P-384 public key the camera update packages are signed with (PEM or base64 DER). Release builds set it to the project's release key. Empty turns updates off.
 
 ui:
   entry: ui/index.js

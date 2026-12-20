@@ -121,6 +121,7 @@ type stateOut struct {
 	Settings    map[string]any `json:"settings,omitempty"`
 	Log         string         `json:"log,omitempty"`
 	Restart     string         `json:"restart,omitempty"`
+	Update      map[string]any `json:"update,omitempty"`
 }
 
 var ipv4 = regexp.MustCompile(`^[0-9]{1,3}(\.[0-9]{1,3}){3}$`)
@@ -200,6 +201,8 @@ func (s *Service) state(w http.ResponseWriter, r *http.Request) {
 		delete(s.restart, rec.ID)
 	}
 	s.mu.Unlock()
+
+	out.Update = s.updateFor(r.Context(), rec.ID, cleanFirmware(in.Status.Firmware))
 
 	answer(w, http.StatusOK, out)
 }

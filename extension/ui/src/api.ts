@@ -22,7 +22,11 @@ export class Refused extends Error {
 
 const call = async <T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> => {
   const init: RequestInit = { method, credentials: 'same-origin', signal: signal ?? null };
-  if (body !== undefined) {
+  if (body instanceof Blob) {
+    // A file goes as its bytes; the server stages it.
+    init.body = body;
+    init.headers = { 'Content-Type': 'application/octet-stream' };
+  } else if (body !== undefined) {
     init.body = JSON.stringify(body);
     init.headers = { 'Content-Type': 'application/json' };
   }
@@ -92,6 +96,7 @@ export interface Camera {
   password_pending: boolean;
   password_set_at?: string;
   live: Status | null;
+  update?: UpdateView;
   /** Own address of a camera asking to be paired, for the link to its picture. */
   address?: string;
   pairing: Pairing;
@@ -102,8 +107,14 @@ export interface Camera {
 
 const at = (id: string, rest = ''): string => `/cameras/${encodeURIComponent(id)}${rest}`;
 
-export const readCameras = async (signal?: AbortSignal): Promise<Camera[]> =>
-  (await call<{ cameras: Camera[] }>('GET', '/cameras', undefined, signal)).cameras;
+export interface CameraList {
+  cameras: Camera[];
+  /** Update packages can be uploaded: data directory granted and key set. */
+  updates: boolean;
+}
+
+export const readCameras = (signal?: AbortSignal): Promise<CameraList> =>
+  call<CameraList>('GET', '/cameras', undefined, signal);
 export const renameCamera = (id: string, name: string): Promise<unknown> => call('PATCH', at(id), { name });
 export const forgetCamera = (id: string): Promise<unknown> => call('DELETE', at(id));
 export const pairCamera = (id: string, code: string): Promise<Pairing> => call('POST', at(id, '/pair'), { code });
@@ -113,3 +124,27 @@ export const saveSettings = (id: string, s: Settings & { still_password?: string
 export const askLog = (id: string): Promise<unknown> => call('POST', at(id, '/log'));
 export const restart = (id: string, what: 'camd' | 'camera'): Promise<unknown> =>
   call('POST', at(id, '/restart'), { what });
+
+export interface UpdateOffer {
+  version: string;
+  sha256: string;
+  size: number;
+  files: string[];
+  at: string;
+}
+
+export interface UpdateResult {
+  version: string;
+  ok: boolean;
+  reason?: string;
+  at: string;
+}
+
+export interface UpdateView {
+  offer?: UpdateOffer;
+  result?: UpdateResult;
+}
+
+export const uploadUpdate = (id: string, file: File): Promise<{ offer: UpdateOffer }> =>
+  call('PUT', at(id, '/update'), file);
+export const withdrawUpdate = (id: string): Promise<unknown> => call('DELETE', at(id, '/update'));

@@ -5,6 +5,28 @@ All notable changes to this project are documented here. Versions follow
 
 ## [Unreleased]
 
+## [0.3.0] - not released
+
+### Added
+- Signed camera updates from the Cameras tab (docs/updates.md). The person
+  who paired a camera uploads a `.bclup`; module and camera check the ECDSA
+  P-384 signature, SHA-256, file list and version. The camera keeps the
+  previous version and goes back to it if the new one does not reach
+  Connect Local within 180 s or does not start three times; the outcome is
+  shown on the page. Updates that replace `lp_app.sh` are marked with a
+  warning.
+- Public device routes `update/chunk` and `update/result`; page routes
+  `PUT`/`DELETE /cameras/{id}/update`. The extension needs a data folder
+  and the option `update_public_key` (built into release packages).
+- Release workflow: on a published GitHub release it builds and tests, signs
+  the update with the repository secret `BCL_UPDATE_KEY`, checks its own
+  signature and attaches card package, update, extension and `SHA256SUMS`.
+- `firmware/scripts/make-update.sh` (key, public key, package; OpenSSL only)
+  and `firmware/tests/update-e2e.sh`.
+
+### Note
+- Cameras with 0.2.x cannot take updates. Install 0.3.0 by card once.
+
 ## [Extension 0.2.3] - not released (firmware stays 0.2.2)
 
 ### Fixed

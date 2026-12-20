@@ -5,6 +5,7 @@ package cam
 
 import (
 	"context"
+	"crypto/ecdsa"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -86,6 +87,9 @@ type Service struct {
 	lockouts map[string]lockout
 	logAsked map[string]string // camera -> request id
 	restart  map[string]string // camera -> "camd" or "camera"
+
+	dataDir   string           // the data directory the operator granted, or ""
+	updateKey *ecdsa.PublicKey // from the option update_public_key, nil for none
 }
 
 // New builds a service.
@@ -160,6 +164,8 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("POST /device/v1/hello", s.hello)
 	mux.HandleFunc("POST /device/v1/state", s.state)
 	mux.HandleFunc("POST /device/v1/log", s.deviceLog)
+	mux.HandleFunc("POST /device/v1/update/chunk", s.deviceUpdateChunk)
+	mux.HandleFunc("POST /device/v1/update/result", s.deviceUpdateResult)
 
 	mux.HandleFunc("GET /cameras", s.pageCameras)
 	mux.HandleFunc("PATCH /cameras/{id}", s.pageRename)
@@ -169,6 +175,8 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("POST /cameras/{id}/restart", s.pageRestart)
 	mux.HandleFunc("POST /cameras/{id}/pair", s.pagePair)
 	mux.HandleFunc("DELETE /cameras/{id}/pair", s.pageUnpair)
+	mux.HandleFunc(UpdateUploadMethod+" "+UpdateUploadPath, s.pageUploadUpdate)
+	mux.HandleFunc("DELETE /cameras/{id}/update", s.pageWithdrawUpdate)
 
 	return guard(mux)
 }

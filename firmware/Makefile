@@ -33,7 +33,7 @@ LDFLAGS  := -Wl,--gc-sections -Wl,--allow-shlib-undefined -Wl,-z,relro -Wl,-z,no
 LDLIBS   := -lrockit -lrkaiq -lpthread
 
 SRCS     := src/main.c src/log.c src/config.c src/http.c src/picture.c src/camera.c src/server.c src/board.c \
-	src/json.c src/overlay.c src/tls.c src/pcl.c
+	src/json.c src/overlay.c src/tls.c src/pcl.c src/update.c src/update_parse.c
 HDRS     := $(wildcard src/*.h) src/third_party/bcl_mbedtls_config.h
 CAMD     := $(BUILD)/camd
 
@@ -75,7 +75,8 @@ $(CAMD): $(SRCS) $(HDRS) $(MBED_ARM) | $(SDK)/.commit $(DEPS)/jsmn/.commit
 
 # Host tests: parser, authentication, picture sharing. Built with the host
 # compiler and sanitizers; no camera code is involved.
-TEST_SRCS := tests/test_main.c src/log.c src/config.c src/http.c src/picture.c src/json.c src/overlay.c src/pcl.c
+TEST_SRCS := tests/test_main.c src/log.c src/config.c src/http.c src/picture.c src/json.c src/overlay.c src/pcl.c \
+	src/update_parse.c
 test: | $(DEPS)/jsmn/.commit
 	@mkdir -p $(BUILD)
 	$(CC) -O1 -g -std=gnu11 $(WARN) -fsanitize=address,undefined -fno-omit-frame-pointer \
@@ -98,6 +99,8 @@ sdcard: $(CAMD)
 	cp $(DEPS)/jsmn/LICENSE $(OUT)/buddycam/licenses/jsmn-LICENSE.txt
 	cp ../LICENSE $(OUT)/buddycam/licenses/pcl-buddycamlocal-LICENSE.txt
 	echo "$(VERSION)" > $(OUT)/buddycam/VERSION
+	@# UPDATE_PUB=<file>: the release key; without it the camera takes no updates.
+	if [ -n "$(UPDATE_PUB)" ]; then cp "$(UPDATE_PUB)" $(OUT)/buddycam/update.pub; fi
 	cd $(OUT) && find . -type f ! -name SHA256SUMS | sort | xargs sha256sum > SHA256SUMS
 
 # The Connect Local client on the host, for tests/pcl-e2e.sh (needs a
@@ -113,7 +116,8 @@ $(MBED_HOST): src/third_party/bcl_mbedtls_config.h | $(DEPS)/mbedtls/.commit
 
 pcl-host: $(MBED_HOST) | $(DEPS)/jsmn/.commit
 	$(CC) -O1 -g -std=gnu11 $(WARN) -fsanitize=address,undefined -fno-omit-frame-pointer $(DEPFLAGS) -Isrc \
-		-o $(BUILD)/pcl_main tests/pcl_main.c src/pcl.c src/tls.c src/json.c src/config.c src/log.c $(MBED_HOST) -lpthread
+		-o $(BUILD)/pcl_main tests/pcl_main.c src/pcl.c src/tls.c src/json.c src/config.c src/log.c src/update.c \
+		src/update_parse.c $(MBED_HOST) -lpthread
 
 # check-conf FILE=camera.conf: camd's parser on a settings file
 check-conf:

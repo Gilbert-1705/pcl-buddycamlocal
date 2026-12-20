@@ -8,6 +8,9 @@
 #   release/buddycamlocal/checksums.txt
 #
 # PLATFORMS=linux_amd64 builds only that platform, otherwise all from module.yaml.
+# UPDATE_PUBLIC_KEY=<base64 DER>: the release key, written as the default of
+# the option update_public_key in the released module.yaml (the repository's
+# stays empty, so a build from the sources trusts no key until set).
 set -eu
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -27,6 +30,17 @@ mkdir -p "$ROOT/release"
 rm -rf "$OUT"
 mkdir -p "$OUT"
 cp -R "$ROOT/ui/dist/." "$OUT/"
+if [ -n "${UPDATE_PUBLIC_KEY:-}" ]; then
+	case $UPDATE_PUBLIC_KEY in *[!A-Za-z0-9+/=]*) echo "UPDATE_PUBLIC_KEY must be base64"; exit 1 ;; esac
+	awk -v key="$UPDATE_PUBLIC_KEY" '
+		/^  - key: update_public_key$/ { inkey = 1 }
+		inkey && /^    default: ""$/ { print "    default: \"" key "\""; inkey = 0; done = 1; next }
+		{ print }
+		END { if (!done) exit 1 }' "$OUT/module.yaml" > "$OUT/module.yaml.tmp" ||
+		{ echo "update_public_key not found in module.yaml"; exit 1; }
+	mv "$OUT/module.yaml.tmp" "$OUT/module.yaml"
+	echo "    update key set"
+fi
 for platform in $PLATFORMS; do
 	os=${platform%_*}
 	arch=${platform#*_}

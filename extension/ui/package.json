@@ -1,6 +1,6 @@
 {
   "name": "pcl-buddycamlocal-ui",
-  "version": "0.2.3",
+  "version": "0.3.0",
   "private": true,
   "description": "The page of BuddyCam Local in Prusa Connect Local: fills in camera.conf for a camera's SD card.",
   "license": "MIT",
