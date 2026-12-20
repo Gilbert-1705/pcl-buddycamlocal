@@ -152,7 +152,10 @@ UPD=$HOME_DIR/update
 # apply_update: 0 = camd swapped, 2 = also lp_app.sh (restart the camera),
 # 1 = nothing applied.
 apply_update() {
-    [ -f "$UPD/READY" ] && [ -f "$UPD/camd" ] || { rm -f "$UPD/READY"; return 1; }
+    if [ ! -f "$UPD/READY" ] || [ ! -f "$UPD/camd" ]; then
+        rm -f "$UPD/READY"
+        return 1
+    fi
     read -r ver < "$UPD/READY"
     case $ver in ''|*[!0-9.]*) ver=unknown ;; esac
     script=0
