@@ -48,7 +48,13 @@ requests and restarts travel in the answers to the camera's own requests.
   `pcl_*` keys can only be changed on the card. A picture password sent
   from the page is kept by the module only until the camera reports it
   applied.
-- **Only the pairer may change.** Other operators may look and fetch logs.
+- **Who may do what.** Every page route that changes something needs a
+  signed-in person (since 0.4.0). The person who paired a camera alone may
+  rename it, change its settings, restart it, unpair it and offer it an
+  update. Any person who may operate the module may see the cameras, pair a
+  waiting one, forget one that is not paired (it belongs to nobody) and ask
+  a paired camera for its logs: the logs hold no secrets, and asking only
+  makes the camera send them once.
 - **Signed updates (since 0.3.0).** The camera installs only a package whose
   ECDSA P-384 signature checks out against `buddycam/update.pub` on its card,
   whose SHA-256 matches, that holds only `camd`, `VERSION` and `lp_app.sh`,

@@ -58,8 +58,8 @@ As in pcl-spool-station: the module keeps only the key's SHA-256
 Five wrong codes block pairing that camera for ten minutes
 (`429 camera/PAIRING_LOCKED`); the code guessed at is not taken again
 (`params.new_code: true` in the next `hello` answer), and the camera shows a
-new one. Only the person who paired a camera may unpair it, change its
-settings or restart it. A camera that finds itself unpaired makes a new key.
+new one. Only the person who paired a camera may unpair it, rename it,
+change its settings, restart it or offer it an update. A camera that finds itself unpaired makes a new key.
 
 ## Camera
 
@@ -179,14 +179,17 @@ that it applied it; afterwards the module keeps only "set on <date>".
 | Route | |
 |---|---|
 | `GET /cameras` | every camera: record, live status, pairing, settings, last log |
-| `PATCH /cameras/{id}` | `{ "name" }` |
+| `PATCH /cameras/{id}` | `{ "name" }`; a paired camera only by the person who paired it |
 | `PUT /cameras/{id}/settings` | the settings above; only the person who paired |
 | `POST /cameras/{id}/log` | ask for the logs; they appear in `GET /cameras` within ~10 s |
 | `POST /cameras/{id}/restart` | `{ "what": "camd" | "camera" }`; only the person who paired |
 | `POST /cameras/{id}/pair`, `DELETE /cameras/{id}/pair` | as above |
-| `DELETE /cameras/{id}` | forget an unpaired camera |
+| `DELETE /cameras/{id}` | forget an unpaired camera (it belongs to nobody: any person who operates) |
 | `PUT /cameras/{id}/update` | upload a `.bclup` (staged, at most 4 MiB); only the person who paired |
 | `DELETE /cameras/{id}/update` | withdraw the offer; only the person who paired |
+
+Every route here except `GET /cameras` needs a signed-in person
+(`403 camera/PERSON_REQUIRED` otherwise).
 
 `GET /cameras` also says whether updates are set up (`updates`) and, per
 camera, the offer and the last result (`update`).
@@ -198,6 +201,7 @@ camera, the offer and the last result (`update`).
 | `camera/BAD_REQUEST` | 400 | malformed request |
 | `camera/PAIRING_REQUIRED` | 403 | not paired: show the code; `params.new_code` asks for a new one |
 | `camera/KEY_REFUSED` | 403 | paired with another key |
+| `camera/PERSON_REQUIRED` | 403 | (page) a change without a signed-in person |
 | `camera/UNKNOWN_CAMERA` | 404 | (page) no such camera |
 | `camera/WRONG_PAIRING_CODE` | 400 | (page) |
 | `camera/PAIRING_LOCKED` | 429 | (page) five wrong codes |

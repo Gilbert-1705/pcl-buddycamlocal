@@ -125,6 +125,7 @@
   "error.camera/NO_PAIRING": "Die Kamera fragt nicht nach einer Kopplung.",
   "error.camera/ALREADY_PAIRED": "Die Kamera ist gekoppelt; entkopple sie zuerst.",
   "error.camera/NOT_YOUR_PAIRING": "Nur die Person, die diese Kamera gekoppelt hat, kann das tun.",
+  "error.camera/PERSON_REQUIRED": "Das kann nur eine angemeldete Person.",
   "error.camera/BAD_SETTING": "Eine Einstellung ist nicht erlaubt",
   "error.camera/OFFLINE": "Die Kamera hat sich seit 30 Sekunden nicht gemeldet.",
   "error.camera/STORE_UNAVAILABLE": "Der Datensatz-Speicher des Servers hat nicht geantwortet.",

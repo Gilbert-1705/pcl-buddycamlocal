@@ -27,6 +27,14 @@ First release for the Prusa Plugin Marketplace.
 - Clock log: "already set" instead of "set by ntpd" when an earlier camd
   set the clock.
 
+### Security
+- Renaming a paired camera is bound to the person who paired it (before,
+  any person who operates could rename it). Every page route that changes
+  something refuses a request without a signed-in person
+  (`camera/PERSON_REQUIRED`). Who may do what is in `docs/security-notes.md`.
+- Tests for numbers at the edges of int32 and int64 in settings,
+  `settings_rev` and update offsets.
+
 The start script is unchanged: the update needs no restart of the camera.
 
 ## [0.3.3] - 2026-12-20

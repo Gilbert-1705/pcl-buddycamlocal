@@ -19,6 +19,7 @@ const (
 	CodeNoPairing         = "camera/NO_PAIRING"
 	CodeAlreadyPaired     = "camera/ALREADY_PAIRED"
 	CodeNotYourPairing    = "camera/NOT_YOUR_PAIRING"
+	CodePersonRequired    = "camera/PERSON_REQUIRED"
 	CodeBadSetting        = "camera/BAD_SETTING"
 	CodeOffline           = "camera/OFFLINE"
 	CodeStoreUnavailable  = "camera/STORE_UNAVAILABLE"

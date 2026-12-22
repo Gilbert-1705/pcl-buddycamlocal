@@ -145,6 +145,12 @@ func (s *Service) pageRename(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// A paired camera is renamed by the person who paired it; one that is
+	// not paired has nobody it belongs to.
+	if _, paired := s.pairing(r.Context(), id); paired && !s.ownPairing(w, r, id) {
+		return
+	}
+
 	var in renameIn
 	if !decodePage(w, r, &in) {
 		return
@@ -250,8 +256,9 @@ func (s *Service) pageAskLog(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Any person who may operate the module may read the logs: they hold no
-	// secrets (docs/device-api.md).
+	// Any person who may operate the module may ask for the logs and read
+	// them: they hold no secrets (docs/device-api.md), and asking only makes
+	// the camera send them once (docs/security-notes.md).
 	if _, paired := s.pairing(r.Context(), id); !paired {
 		problem(w, http.StatusNotFound, CodeNoPairing, "The camera is not paired", id, nil)
 
@@ -313,7 +320,9 @@ func (s *Service) pageRestart(w http.ResponseWriter, r *http.Request) {
 }
 
 // pageForget removes a camera that is not paired (one that asked once and
-// was never paired, or was unpaired).
+// was never paired, or was unpaired). Such a camera belongs to nobody, so
+// any person who may operate the module may forget it; a paired one has to
+// be unpaired by its pairer first.
 func (s *Service) pageForget(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 

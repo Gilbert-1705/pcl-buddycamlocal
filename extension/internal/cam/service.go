@@ -14,6 +14,8 @@ import (
 	"regexp"
 	"sync"
 	"time"
+
+	"github.com/prusa3d/prusa-connect/sdk/routesapi"
 )
 
 // Store is the key/value store the host keeps for the module. Keys are
@@ -168,15 +170,18 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("POST /device/v1/update/result", s.deviceUpdateResult)
 
 	mux.HandleFunc("GET /cameras", s.pageCameras)
-	mux.HandleFunc("PATCH /cameras/{id}", s.pageRename)
-	mux.HandleFunc("DELETE /cameras/{id}", s.pageForget)
-	mux.HandleFunc("PUT /cameras/{id}/settings", s.pageSettings)
-	mux.HandleFunc("POST /cameras/{id}/log", s.pageAskLog)
-	mux.HandleFunc("POST /cameras/{id}/restart", s.pageRestart)
-	mux.HandleFunc("POST /cameras/{id}/pair", s.pagePair)
-	mux.HandleFunc("DELETE /cameras/{id}/pair", s.pageUnpair)
-	mux.HandleFunc(UpdateUploadMethod+" "+UpdateUploadPath, s.pageUploadUpdate)
-	mux.HandleFunc("DELETE /cameras/{id}/update", s.pageWithdrawUpdate)
+	// Every page route that changes something needs a person: the host
+	// passes one for a signed-in operator, and decisions below are bound to
+	// it (docs/security-notes.md, "Who may do what").
+	mux.HandleFunc("PATCH /cameras/{id}", personal(s.pageRename))
+	mux.HandleFunc("DELETE /cameras/{id}", personal(s.pageForget))
+	mux.HandleFunc("PUT /cameras/{id}/settings", personal(s.pageSettings))
+	mux.HandleFunc("POST /cameras/{id}/log", personal(s.pageAskLog))
+	mux.HandleFunc("POST /cameras/{id}/restart", personal(s.pageRestart))
+	mux.HandleFunc("POST /cameras/{id}/pair", personal(s.pagePair))
+	mux.HandleFunc("DELETE /cameras/{id}/pair", personal(s.pageUnpair))
+	mux.HandleFunc(UpdateUploadMethod+" "+UpdateUploadPath, personal(s.pageUploadUpdate))
+	mux.HandleFunc("DELETE /cameras/{id}/update", personal(s.pageWithdrawUpdate))
 
 	return guard(mux)
 }
@@ -188,4 +193,17 @@ func guard(next http.Handler) http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		next.ServeHTTP(w, r)
 	})
+}
+
+// personal refuses a page request that carries no person.
+func personal(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if routesapi.PrincipalOf(r) == "" {
+			problem(w, http.StatusForbidden, CodePersonRequired, "Only a signed-in person may do this", "", nil)
+
+			return
+		}
+
+		h(w, r)
+	}
 }

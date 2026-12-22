@@ -397,6 +397,83 @@ func TestUnpairAndForget(t *testing.T) {
 	}
 }
 
+// BC-18: another person may not rename a camera someone else paired; a
+// camera nobody pairs may be renamed by anyone who operates.
+func TestRenameIsBoundToThePairer(t *testing.T) {
+	r := newRig(t)
+	r.pair()
+
+	if code, out, _ := r.do(other, "PATCH", "/cameras/"+camID, map[string]any{"name": "Taken"}); code != 403 || out["code"] != CodeNotYourPairing {
+		t.Fatalf("rename as other: %d %v", code, out)
+	}
+
+	if code, _, _ := r.do(owner, "PATCH", "/cameras/"+camID, map[string]any{"name": "Mine"}); code != 200 {
+		t.Fatalf("rename as owner: %d", code)
+	}
+
+	if code, _, _ := r.do(owner, "DELETE", "/cameras/"+camID+"/pair", nil); code != 200 {
+		t.Fatalf("unpair: %d", code)
+	}
+
+	if code, _, _ := r.do(other, "PATCH", "/cameras/"+camID, map[string]any{"name": "Free"}); code != 200 {
+		t.Fatalf("rename unpaired as other: %d", code)
+	}
+}
+
+// Page routes that change something refuse a request without a person.
+func TestChangesNeedAPerson(t *testing.T) {
+	r := newRig(t)
+	r.pair()
+
+	for _, c := range []struct{ method, path string }{
+		{"PATCH", "/cameras/" + camID},
+		{"DELETE", "/cameras/" + camID},
+		{"PUT", "/cameras/" + camID + "/settings"},
+		{"POST", "/cameras/" + camID + "/log"},
+		{"POST", "/cameras/" + camID + "/restart"},
+		{"POST", "/cameras/" + camID + "/pair"},
+		{"DELETE", "/cameras/" + camID + "/pair"},
+		{"PUT", "/cameras/" + camID + "/update"},
+		{"DELETE", "/cameras/" + camID + "/update"},
+	} {
+		if code, out, _ := r.do("", c.method, c.path, map[string]any{"name": "x"}); code != 403 || out["code"] != CodePersonRequired {
+			t.Errorf("%s %s without a person: %d %v", c.method, c.path, code, out)
+		}
+	}
+
+	if _, ok := r.store.m["pair/"+camID]; !ok {
+		t.Fatal("pairing lost")
+	}
+}
+
+// BC-19: numbers at and past the edges of int32 and int64 are refused, on
+// the page and from the camera.
+func TestNumbersAtTheEdges(t *testing.T) {
+	r := newRig(t)
+	r.pair()
+
+	edges := []string{"2147483648", "-2147483649", "9223372036854775807", "9223372036854775808", "-9223372036854775809", "1e30", "1.5"}
+	for _, key := range []string{"still_quality", "flip", "still_max_clients", "still_min_interval_ms", "width", "ircut", "led"} {
+		for _, v := range edges {
+			in := map[string]any{key: json.RawMessage(v)}
+			if key == "width" {
+				in["height"] = 1080
+			}
+			code, out, _ := r.do(owner, "PUT", "/cameras/"+camID+"/settings", in)
+			if code != 400 {
+				t.Errorf("%s=%s: %d %v", key, v, code, out)
+			}
+		}
+	}
+
+	for _, v := range []string{"9223372036854775808", "1e30", "1.5"} {
+		code, _ := r.device("/device/v1/state", map[string]any{"camera": camID, "key": camKey, "settings_rev": json.RawMessage(v)})
+		if code != 400 {
+			t.Errorf("state settings_rev=%s: %d", v, code)
+		}
+	}
+}
+
 func TestStatusIsCleaned(t *testing.T) {
 	s := cleanStatus(Status{Firmware: strings.Repeat("x", 41), IP: "<script>", FPS: -1, SettingsError: "\xff"})
 	if s.Firmware != "?" || s.IP != "" || s.FPS != 0 || s.SettingsError != "?" {

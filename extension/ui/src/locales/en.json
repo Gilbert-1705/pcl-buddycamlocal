@@ -125,6 +125,7 @@
   "error.camera/NO_PAIRING": "The camera is not asking to be paired.",
   "error.camera/ALREADY_PAIRED": "The camera is paired; unpair it first.",
   "error.camera/NOT_YOUR_PAIRING": "Only the person who paired this camera can do this.",
+  "error.camera/PERSON_REQUIRED": "Only a signed-in person can do this.",
   "error.camera/BAD_SETTING": "A setting is not allowed",
   "error.camera/OFFLINE": "The camera has not reported for 30 seconds.",
   "error.camera/STORE_UNAVAILABLE": "The server's record store did not answer.",

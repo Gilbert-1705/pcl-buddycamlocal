@@ -212,19 +212,21 @@
             {/if}
           {/if}
 
-          <div class="flex max-w-md gap-2">
-            <div class="min-w-0 flex-1">
-              <Input
-                aria-label={t('rename.label')}
-                maxlength={40}
-                value={names[c.id] ?? c.name}
-                oninput={(e) => (names[c.id] = (e.currentTarget as HTMLInputElement).value)}
-              />
+          {#if c.may_change || c.pairing.state !== 'paired'}
+            <div class="flex max-w-md gap-2">
+              <div class="min-w-0 flex-1">
+                <Input
+                  aria-label={t('rename.label')}
+                  maxlength={40}
+                  value={names[c.id] ?? c.name}
+                  oninput={(e) => (names[c.id] = (e.currentTarget as HTMLInputElement).value)}
+                />
+              </div>
+              <Button variant="secondary" onclick={() => act(() => renameCamera(c.id, names[c.id] ?? c.name), t('rename.done'))}>
+                {t('rename.button')}
+              </Button>
             </div>
-            <Button variant="secondary" onclick={() => act(() => renameCamera(c.id, names[c.id] ?? c.name), t('rename.done'))}>
-              {t('rename.button')}
-            </Button>
-          </div>
+          {/if}
 
           <div class="flex flex-wrap gap-2">
             <Button variant="secondary" disabled={!c.live?.online || c.log_asked} onclick={() => act(() => askLog(c.id), t('log.asked'))}>

@@ -128,7 +128,7 @@
       "patch": {
         "operationId": "renameCamera",
         "summary": "Rename a camera",
-        "description": "Sets the name shown on the page.",
+        "description": "Sets the name shown on the page. A paired camera only by the person who paired it.",
         "responses": {
           "200": {
             "description": "OK"

@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -168,6 +169,12 @@ func TestUpdateIsOfferedFetchedAndFinished(t *testing.T) {
 
 	if code, _ := u.chunk(hexSum, int64(len(p))); code != 400 {
 		t.Fatalf("past the end: %d", code)
+	}
+
+	for _, off := range []int64{-1, math.MinInt64, math.MaxInt64, math.MaxInt32 + 1} {
+		if code, _ := u.chunk(hexSum, off); code != 400 {
+			t.Fatalf("offset %d: %d", off, code)
+		}
 	}
 
 	// Another package than the offered one is not served.

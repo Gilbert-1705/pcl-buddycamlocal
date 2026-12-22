@@ -298,6 +298,8 @@ func (s *Service) pageUnpair(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// A pairing stored without a person (none is made that way since the
+	// page routes need one) may be released by anyone who may operate.
 	if p.PairedBy != "" && p.PairedBy != routesapi.PrincipalOf(r) {
 		problem(w, http.StatusForbidden, CodeNotYourPairing, "Only the person who paired the camera can unpair it", "", nil)
 
