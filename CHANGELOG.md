@@ -5,7 +5,7 @@ All notable changes to this project are documented here. Versions follow
 
 ## [Unreleased]
 
-## [0.4.0] - 2026-12-20
+## [0.4.0] - 2026-12-24
 
 First release for the Prusa Plugin Marketplace.
 
@@ -32,6 +32,8 @@ First release for the Prusa Plugin Marketplace.
   any person who operates could rename it). Every page route that changes
   something refuses a request without a signed-in person
   (`camera/PERSON_REQUIRED`). Who may do what is in `docs/security-notes.md`.
+- Built with Go 1.26.12 (GO-2026-7052 in net/http/httputil; the extension
+  does not use the affected reverse proxy).
 - Tests for numbers at the edges of int32 and int64 in settings,
   `settings_rev` and update offsets.
 
