@@ -60,6 +60,8 @@ struct conn {
 	char base[64];         /* rtsp://address:port/video/ */
 	int authorized, bad_tries;
 	int watching, setup, playing;
+	uint64_t play_us;      /* when it began to play */
+	const char *why;       /* what ended it, for the log */
 	struct video_viewer viewer;
 	struct rtp_state rtp;
 	uint32_t ts_offset;
@@ -213,11 +215,14 @@ static int answer(struct conn *c, const struct rtsp_request *req)
 			break;
 		if (reply(c, req->cseq, "200 OK", NULL, "Range: npt=0-\r\nSession: %s\r\n", c->session))
 			return -1;
-		if (!c->playing)
+		if (!c->playing) {
 			LOG("rtsp: playing, %d watching", video_viewers());
+			c->play_us = now_us();
+		}
 		c->playing = 1;
 		return 0;
 	case RTSP_TEARDOWN:
+		c->why = "ended by the player";
 		reply(c, req->cseq, "200 OK", NULL, "Session: %s\r\n", c->session);
 		return -1;
 	case RTSP_GET_PARAMETER: /* keeps the session alive */
@@ -235,6 +240,16 @@ static void consume(struct conn *c, size_t n)
 	memmove(c->buf, c->buf + n, c->len);
 }
 
+/* What a socket error says about the end of a connection, for the log. */
+static const char *why_errno(int e)
+{
+	if (e == EAGAIN || e == EWOULDBLOCK) /* SEND_TIMEOUT_S */
+		return "the player took no data for 5 s";
+	if (e == ECONNRESET || e == EPIPE)
+		return "connection closed by the player";
+	return e == ETIMEDOUT ? "the player is gone from the network" : "network error";
+}
+
 /* Read what is there and answer whole requests. -1 to close. */
 static int input(struct conn *c)
 {
@@ -242,8 +257,10 @@ static int input(struct conn *c)
 
 	if (n < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK))
 		return 0;
-	if (n <= 0)
+	if (n <= 0) {
+		c->why = n ? why_errno(errno) : "connection closed by the player";
 		return -1;
+	}
 	c->len += (size_t)n;
 	while (c->len) {
 		struct rtsp_request req;
@@ -270,6 +287,7 @@ static int input(struct conn *c)
 		if (!(end = http_header_end(c->buf, c->len)))
 			return c->len < sizeof(c->buf) ? 0 : -1;
 		if (rtsp_parse(c->buf, end, &req)) {
+			c->why = "bad request";
 			reply(c, 0, "400 Bad Request", NULL, "%s", "");
 			return -1;
 		}
@@ -326,12 +344,15 @@ static void serve(struct conn *c)
 		struct video_frame *f = video_next(&c->viewer, 200);
 		if (f) {
 			int bad = send_frame(c, f);
+			if (bad)
+				c->why = why_errno(errno);
 			video_put(f);
 			if (bad)
 				return;
 			last_frame = now_us();
 		} else if (now_us() - last_frame > STALL_MS * 1000ull) {
 			ERR("rtsp: no video for %d s, closing", STALL_MS / 1000);
+			c->why = "no video";
 			return;
 		}
 	}
@@ -368,7 +389,9 @@ static void *client_thread(void *arg)
 	if (c.watching)
 		video_leave(&c.viewer);
 	if (c.playing)
-		LOG("rtsp: a viewer left, %d watching", video_viewers());
+		LOG("rtsp: a viewer left after %llu s (%s), %d watching",
+		    (unsigned long long)((now_us() - c.play_us) / 1000000u), c.why ? c.why : "refused or stopped",
+		    video_viewers());
 	shutdown(fd, SHUT_RDWR);
 	close(fd);
 	atomic_fetch_sub(&connections, 1);

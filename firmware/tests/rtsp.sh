@@ -43,6 +43,9 @@ if play tcp 5 "rtsp://$host/video"; then bad "plays without a password"; else ok
 if play tcp 5 "rtsp://camera:test-password-123@$host/other"; then bad "other path plays"; else ok "other path"; fi
 
 python3 -I "$(dirname "$0")/rtsp_raw.py" $port || fails=$((fails + 1))
+if grep -q "a viewer left after [0-9]* s (ended by the player)" "$tmp/out" &&
+    grep -q "(connection closed by the player)" "$tmp/out"; then ok "the log says why a viewer left"; else
+    bad "no reason in the log: $(grep "viewer left" "$tmp/out" | head -2)"; fi
 
 sleep 6
 if tail -1 "$tmp/out" | grep -q "encoder off"; then ok "encoder off again after the last viewer"; else
