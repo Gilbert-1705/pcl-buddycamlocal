@@ -6,10 +6,10 @@ Local firmware for the Buddy3D printer camera, to be managed from
 Prusa Connect Local. The camera talks to nothing but your own network: no
 vendor app, no cloud.
 
-> **Status: 0.4.0, first release for the Prusa Plugin Marketplace.** Tested
-> on a Buddy3D camera of a Prusa CORE One: pictures over HTTP, pairing,
-> status, settings, logs, restart and signed updates with fallback, all
-> from Connect Local and without an API token. Use at your own risk; see
+> **Status: 0.5.0.** Tested on a Buddy3D camera of a Prusa CORE One:
+> pictures over HTTP, RTSP video, pairing, status, settings, logs, restart
+> and signed updates with fallback, all from Connect Local and without an
+> API token. Use at your own risk; see
 > [Security](#security).
 
 You need two parts:

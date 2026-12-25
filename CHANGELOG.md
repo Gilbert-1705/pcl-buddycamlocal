@@ -5,12 +5,15 @@ All notable changes to this project are documented here. Versions follow
 
 ## [Unreleased]
 
+## [0.5.0]
+
 ### Added
 - H.264 video over RTSP at `rtsp://<camera>:554/video` for Home Assistant,
   VLC or a recorder. Off by default (`rtsp`, `rtsp_port`, `rtsp_fps`,
   `rtsp_kbps`; all but the port also on the Cameras tab). RTSP Digest with the
   picture user and password, TCP only, at most two viewers, and the encoder
-  runs only while somebody watches.
+  runs only while somebody watches. The log says how long a viewer watched and
+  why the connection ended.
 - A page in the sidebar with one line per camera, for going through several
   quickly. An operator can switch it off under *Where it shows*.
 - *Take over from* in a camera's settings fills the form with another camera's

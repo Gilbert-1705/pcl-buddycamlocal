@@ -126,6 +126,11 @@ a, b = c.answer(), c.answer()
 check("a request in pieces, one with a body", "CSeq: 9\r" in a[1] and "CSeq: 10\r" in b[1])
 c.close()
 
+c = Client()
+c.play()
+c.send("TEARDOWN")
+check("TEARDOWN during playback", c.closed())
+
 one, two = Client(), Client()
 check("two viewers", one.play() and two.play())
 three = Client()
