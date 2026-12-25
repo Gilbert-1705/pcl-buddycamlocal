@@ -211,21 +211,20 @@ static struct {
 	int memory_logged;
 } vid;
 
-/* Free memory for the log: the kernel's and the pool for image buffers. */
+/* Free memory for the log. */
 static void log_memory(const char *when)
 {
 	char line[96];
-	long avail = -1, cma = -1;
+	long avail = -1;
 	FILE *f = fopen("/proc/meminfo", "r");
 
 	if (!f)
 		return;
-	while (fgets(line, sizeof(line), f)) {
-		sscanf(line, "MemAvailable: %ld", &avail);
-		sscanf(line, "CmaFree: %ld", &cma);
-	}
+	while (fgets(line, sizeof(line), f))
+		if (sscanf(line, "MemAvailable: %ld", &avail) == 1)
+			break;
 	fclose(f);
-	LOG("video: %s, %ld KB memory available, %ld KB CMA free", when, avail, cma);
+	LOG("video: %s, %ld KB memory available", when, avail);
 }
 
 static int video_up(void)
