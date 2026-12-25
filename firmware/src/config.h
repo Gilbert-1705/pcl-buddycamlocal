@@ -23,6 +23,12 @@ struct config {
 	char still_user[CFG_STR_MAX];
 	char still_password[CFG_STR_MAX];
 
+	/* Video over RTSP, with still_user and still_password. */
+	int rtsp;                /* 1 = on */
+	int rtsp_port;
+	int rtsp_fps;            /* frames per second */
+	int rtsp_kbps;           /* average bit rate, kbit/s */
+
 	int ircut;               /* 1 = put the IR-cut filter in front at start */
 	int led;                 /* 1 = green LED on while camd runs */
 

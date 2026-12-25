@@ -1,4 +1,4 @@
-/* Sensor, ISP and JPEG encoder of the RV1103.
+/* Sensor, ISP, JPEG and H.264 encoder of the RV1103.
  *
  * The Rockchip libraries (librockit, librkaiq) and the sensor tuning files
  * are the camera's own (/oem/usr/lib, /etc/iqfiles); we link against them
@@ -24,9 +24,10 @@
 #include "rk_mpi_sys.h"
 #include "rk_mpi_venc.h"
 #include "rk_mpi_vi.h"
+#include "video.h"
 
-enum { DEV = 0, PIPE = 0, CHN = 0, JPEG_CHN = 0 };
-enum { FRAME_WAIT_MS = 1000, ENCODE_WAIT_MS = 2000 };
+enum { DEV = 0, PIPE = 0, CHN = 0, JPEG_CHN = 0, VIDEO_CHN = 1 };
+enum { FRAME_WAIT_MS = 1000, ENCODE_WAIT_MS = 2000, VIDEO_WAIT_MS = 500, VIDEO_RETRY_S = 5 };
 
 static struct {
 	rk_aiq_sys_ctx_t *aiq;
@@ -200,6 +201,161 @@ static int jpeg_up(void)
 	return 0;
 }
 
+/* Video. Everything below runs in the pump thread, so the encoder has one
+ * owner: it exists only while somebody watches (video.h), which keeps its
+ * buffers free for everybody who only wants pictures. */
+static struct {
+	int up;
+	uint64_t retry_at, due, started, encode_us, slowest_us;
+	unsigned long long pictures, bytes;
+	int memory_logged;
+} vid;
+
+/* Free memory for the log: the kernel's and the pool for image buffers. */
+static void log_memory(const char *when)
+{
+	char line[96];
+	long avail = -1, cma = -1;
+	FILE *f = fopen("/proc/meminfo", "r");
+
+	if (!f)
+		return;
+	while (fgets(line, sizeof(line), f)) {
+		sscanf(line, "MemAvailable: %ld", &avail);
+		sscanf(line, "CmaFree: %ld", &cma);
+	}
+	fclose(f);
+	LOG("video: %s, %ld KB memory available, %ld KB CMA free", when, avail, cma);
+}
+
+static int video_up(void)
+{
+	VENC_CHN_ATTR_S attr;
+	VENC_CHN_REF_BUF_SHARE_S share;
+	VENC_RECV_PIC_PARAM_S recv;
+	VENC_H264_VBR_S *rc = &attr.stRcAttr.stH264Vbr;
+	RK_S32 ret;
+
+	log_memory("before start");
+	memset(&attr, 0, sizeof(attr));
+	attr.stVencAttr.enType = RK_VIDEO_ID_AVC;
+	attr.stVencAttr.enPixelFormat = RK_FMT_YUV420SP;
+	attr.stVencAttr.u32Profile = H264E_PROFILE_MAIN;
+	attr.stVencAttr.u32MaxPicWidth = cfg.width;
+	attr.stVencAttr.u32MaxPicHeight = cfg.height;
+	attr.stVencAttr.u32PicWidth = cfg.width;
+	attr.stVencAttr.u32PicHeight = cfg.height;
+	attr.stVencAttr.u32VirWidth = cfg.width;
+	attr.stVencAttr.u32VirHeight = cfg.height;
+	attr.stVencAttr.u32StreamBufCnt = 2;
+	attr.stVencAttr.u32BufSize = cfg.width * cfg.height / 2;
+	attr.stVencAttr.enMirror = MIRROR_NONE;
+	attr.stRcAttr.enRcMode = VENC_RC_MODE_H264VBR;
+	rc->u32Gop = 2 * cfg.rtsp_fps; /* a key frame every two seconds */
+	rc->u32SrcFrameRateNum = rc->fr32DstFrameRateNum = cfg.rtsp_fps;
+	rc->u32SrcFrameRateDen = rc->fr32DstFrameRateDen = 1;
+	rc->u32BitRate = cfg.rtsp_kbps;
+	rc->u32MaxBitRate = cfg.rtsp_kbps * 3 / 2;
+	rc->u32MinBitRate = cfg.rtsp_kbps / 4;
+	rc->u32StatTime = 3;
+	attr.stGopAttr.enGopMode = VENC_GOPMODE_NORMALP;
+	if ((ret = RK_MPI_VENC_CreateChn(VIDEO_CHN, &attr))) {
+		ERR("video: create 0x%x", ret);
+		return -1;
+	}
+	/* reference and reconstructed picture in one buffer: saves memory */
+	memset(&share, 0, sizeof(share));
+	share.bEnable = RK_TRUE;
+	if ((ret = RK_MPI_VENC_SetChnRefBufShareAttr(VIDEO_CHN, &share)))
+		ERR("video: shared reference buffer 0x%x (goes on without)", ret);
+	memset(&recv, 0, sizeof(recv));
+	recv.s32RecvPicNum = -1;
+	if ((ret = RK_MPI_VENC_StartRecvFrame(VIDEO_CHN, &recv))) {
+		ERR("video: start 0x%x", ret);
+		RK_MPI_VENC_DestroyChn(VIDEO_CHN);
+		return -1;
+	}
+	memset(&vid, 0, sizeof(vid));
+	vid.up = 1;
+	vid.started = now_us();
+	LOG("video: encoder on, %dx%d, %d frames/s, %d kbit/s", cfg.width, cfg.height, cfg.rtsp_fps, cfg.rtsp_kbps);
+	return 0;
+}
+
+static void video_down(void)
+{
+	uint64_t s = (now_us() - vid.started) / 1000000u;
+
+	if (!vid.up)
+		return;
+	vid.up = 0;
+	RK_MPI_VENC_StopRecvFrame(VIDEO_CHN);
+	RK_MPI_VENC_DestroyChn(VIDEO_CHN);
+	LOG("video: encoder off after %llu s: %llu frames, %llu kbit/s, %llu ms per frame, slowest %llu ms",
+	    (unsigned long long)s, vid.pictures, s ? vid.bytes * 8 / 1000 / s : 0,
+	    vid.pictures ? vid.encode_us / 1000 / vid.pictures : 0, (unsigned long long)(vid.slowest_us / 1000));
+	log_memory("after stop");
+}
+
+static void video_frame_in(const VIDEO_FRAME_INFO_S *frame, uint64_t taken)
+{
+	VENC_STREAM_S stream;
+	VENC_PACK_S pack;
+	uint64_t every = 1000000u / (unsigned)cfg.rtsp_fps, took;
+	RK_S32 ret;
+
+	if (!video_wanted()) {
+		video_down();
+		return;
+	}
+	if (!vid.up) {
+		if (taken < vid.retry_at)
+			return;
+		if (video_up()) {
+			vid.retry_at = taken + VIDEO_RETRY_S * 1000000ull;
+			video_failed();
+			return;
+		}
+	}
+	/* rtsp_fps out of the sensor's 30: frames that come too early are left out */
+	if (taken + every / 4 < vid.due)
+		return;
+	vid.due = vid.due + every > taken ? vid.due + every : taken + every;
+
+	if (video_take_key_request() && vid.pictures)
+		RK_MPI_VENC_RequestIDR(VIDEO_CHN, RK_TRUE);
+	if ((ret = RK_MPI_VENC_SendFrame(VIDEO_CHN, frame, VIDEO_WAIT_MS))) {
+		ERR("video: send 0x%x", ret);
+		video_down();
+		vid.retry_at = taken + VIDEO_RETRY_S * 1000000ull;
+		return;
+	}
+	memset(&stream, 0, sizeof(stream));
+	memset(&pack, 0, sizeof(pack));
+	stream.pstPack = &pack;
+	/* the encoder reads the frame until the stream is out */
+	if ((ret = RK_MPI_VENC_GetStream(VIDEO_CHN, &stream, VIDEO_WAIT_MS))) {
+		ERR("video: encode 0x%x", ret);
+		video_down();
+		vid.retry_at = taken + VIDEO_RETRY_S * 1000000ull;
+		return;
+	}
+	const void *data = RK_MPI_MB_Handle2VirAddr(pack.pMbBlk);
+	if (data)
+		video_publish(data, pack.u32Len, taken);
+	RK_MPI_VENC_ReleaseStream(VIDEO_CHN, &stream);
+	took = now_us() - taken;
+	vid.pictures++;
+	vid.bytes += pack.u32Len;
+	vid.encode_us += took;
+	if (took > vid.slowest_us)
+		vid.slowest_us = took;
+	if (!vid.memory_logged && now_us() - vid.started > 10 * 1000000ull) {
+		vid.memory_logged = 1;
+		log_memory("running for 10 s");
+	}
+}
+
 /* Daylight tuning, once frames flow. The IQ file's scene "normal" has the
  * sub-scenes "day" (colour) and "gray" (black and white for the IR night
  * mode). Run in a thread of its own, after the pump has started: a vendor
@@ -251,6 +407,9 @@ static void *pump_loop(void *arg)
 		if (RK_MPI_VI_GetChnFrame(PIPE, CHN, &f, 200) != RK_SUCCESS)
 			continue;
 		atomic_fetch_add(&frames, 1);
+		/* before the frame goes to the JPEG encoder, which may draw into it */
+		if (cfg.rtsp)
+			video_frame_in(&f, now_us());
 		pthread_mutex_lock(&pump_lock);
 		if (want && !have) {
 			handed = f;
@@ -263,6 +422,7 @@ static void *pump_loop(void *arg)
 		pthread_mutex_unlock(&pump_lock);
 		RK_MPI_VI_ReleaseChnFrame(PIPE, CHN, &f);
 	}
+	video_down();
 	return NULL;
 }
 

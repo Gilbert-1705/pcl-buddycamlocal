@@ -335,7 +335,7 @@
                 </div>
                 <p class="text-caption text-muted-foreground">{t('settings.passwordNote')}</p>
               {/if}
-              {#each [['ircut', 'ircut'], ['led', 'led']] as const as [key, name] (key)}
+              {#each [['ircut', 'ircut'], ['led', 'led'], ['rtsp', 'rtsp']] as const as [key, name] (key)}
                 <label class="flex items-center justify-between gap-3 text-body">
                   {t(`${name}.label`)}
                   <select
@@ -352,6 +352,22 @@
                   </select>
                 </label>
               {/each}
+              {#each [['rtsp_fps', 'rtspFps'], ['rtsp_kbps', 'rtspKbps']] as const as [key, name] (key)}
+                <label class="flex items-center justify-between gap-3 text-body">
+                  {t(`${name}.label`)}
+                  <div class="w-44 shrink-0">
+                    <Input
+                      inputmode="numeric"
+                      placeholder={t('settings.fromCard')}
+                      value={draft[key] === undefined ? '' : String(draft[key])}
+                      oninput={(e) => (draft[key] = num(e))}
+                    />
+                  </div>
+                </label>
+              {/each}
+              <p class="text-caption text-muted-foreground">
+                {t('rtsp.help', { address: `rtsp://${c.live?.ip || t('rtsp.camera')}/video` })}
+              </p>
               <div class="flex gap-2">
                 <Button onclick={() => save(c)}>{t('settings.save')}</Button>
                 <Button variant="ghost" onclick={() => (editing = '')}>{t('settings.cancel')}</Button>

@@ -25,6 +25,9 @@ type Settings struct {
 	StillUser          *string `json:"still_user,omitempty"`
 	IRCut              *int    `json:"ircut,omitempty"`
 	LED                *int    `json:"led,omitempty"`
+	RTSP               *int    `json:"rtsp,omitempty"`
+	RTSPFps            *int    `json:"rtsp_fps,omitempty"`
+	RTSPKbps           *int    `json:"rtsp_kbps,omitempty"`
 }
 
 // SettingsIn is what the page sends: the settings, and a new picture
@@ -85,6 +88,9 @@ func (in SettingsIn) Check() error {
 		between("still_max_clients", s.StillMaxClients, 1, 8),
 		bit("ircut", s.IRCut),
 		bit("led", s.LED),
+		bit("rtsp", s.RTSP),
+		between("rtsp_fps", s.RTSPFps, 5, 30),
+		between("rtsp_kbps", s.RTSPKbps, 250, 6000),
 	} {
 		if err != nil {
 			return err
@@ -131,6 +137,9 @@ func forCamera(rec Record) map[string]any {
 	putInt("still_max_clients", s.StillMaxClients)
 	putInt("ircut", s.IRCut)
 	putInt("led", s.LED)
+	putInt("rtsp", s.RTSP)
+	putInt("rtsp_fps", s.RTSPFps)
+	putInt("rtsp_kbps", s.RTSPKbps)
 
 	if s.StillUser != nil {
 		out["still_user"] = *s.StillUser

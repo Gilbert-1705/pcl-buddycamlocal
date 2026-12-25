@@ -202,7 +202,7 @@
       "put": {
         "operationId": "setCameraSettings",
         "summary": "Change a camera's settings",
-        "description": "Picture size, orientation, quality, sharing interval, connections, picture user and password, IR-cut, LED. Only the person who paired the camera.",
+        "description": "Picture size, orientation, quality, sharing interval, connections, picture user and password, IR-cut, LED, RTSP video. Only the person who paired the camera.",
         "responses": {
           "200": {
             "description": "OK"

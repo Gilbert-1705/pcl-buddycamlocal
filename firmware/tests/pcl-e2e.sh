@@ -65,11 +65,13 @@ c=$(camera_json "$cam")
 
 # 2 settings
 page -o /dev/null -X PUT -H 'Content-Type: application/json' \
-	-d '{"still_quality":85,"flip":2,"still_password":"page password 34"}' "$api/cameras/$cam/settings"
+	-d '{"still_quality":85,"flip":2,"rtsp":1,"rtsp_fps":10,"rtsp_kbps":1500,"still_password":"page password 34"}' "$api/cameras/$cam/settings"
 wait "$p" || true
 grep -q '^exit: 3$' "$work/run1.log" && ok "settings make camd restart" || bad "no restart for settings"
 grep -q '^still_quality=85$' "$card/remote.conf" && grep -q '^settings_rev=1$' "$card/remote.conf" &&
 	ok "remote.conf written" || bad "remote.conf"
+[ "$(grep -c -e '^rtsp=1$' -e '^rtsp_fps=10$' -e '^rtsp_kbps=1500$' "$card/remote.conf")" = 3 ] &&
+	ok "video settings arrived" || bad "video settings"
 
 # 3 restarted with remote.conf, logs, restart of the camera
 "$bin" "$work/camera.conf" "$card" 60 > "$work/run2.log" 2>&1 &

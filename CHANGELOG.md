@@ -5,6 +5,15 @@ All notable changes to this project are documented here. Versions follow
 
 ## [Unreleased]
 
+### Added
+- H.264 video over RTSP at `rtsp://<camera>:554/video` for Home Assistant,
+  VLC or a recorder. Off by default (`rtsp`, `rtsp_port`, `rtsp_fps`,
+  `rtsp_kbps`; all but the port also on the Cameras tab). RTSP Digest with the
+  picture user and password, TCP only, at most two viewers, and the encoder
+  runs only while somebody watches.
+
+The start script is unchanged: the update needs no restart of the camera.
+
 ## [0.4.0] - 2026-12-24
 
 First release for the Prusa Plugin Marketplace.

@@ -76,6 +76,9 @@ export interface Settings {
   still_user?: string;
   ircut?: number;
   led?: number;
+  rtsp?: number;
+  rtsp_fps?: number;
+  rtsp_kbps?: number;
 }
 
 export interface Pairing {

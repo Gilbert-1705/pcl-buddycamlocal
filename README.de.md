@@ -69,6 +69,23 @@ entkoppeln; alle mit Zugang sehen ihren Status und können die Logs holen.
 Die Kamera ruft immer selbst an; auf ihr lauscht nichts für die Verwaltung.
 Protokoll: [docs/device-api.md](docs/device-api.md).
 
+### Video über RTSP (0.5.0, standardmäßig aus)
+
+`rtsp=1` in `camera.conf` oder **Video (RTSP)** in den Einstellungen der Kamera
+im Tab Cameras liefert H.264-Video unter
+
+```
+rtsp://<kamera>:554/video
+```
+
+für Home Assistant, VLC, ffmpeg oder einen Rekorder, mit Benutzer und Passwort
+der Bilder. Standard: 15 Bilder pro Sekunde bei etwa 2 Mbit/s (`rtsp_fps`,
+`rtsp_kbps`), in der eingestellten Bildgröße. Höchstens zwei Zuschauer; der
+Encoder läuft nur, solange jemand zuschaut. Das Video geht nur über TCP; die
+meisten Player stellen sich selbst um, andere brauchen eine Einstellung wie
+`-rtsp_transport tcp`. Das Video ist nicht verschlüsselt, und Browser (also
+auch Connect Local) können RTSP nicht abspielen.
+
 ### Updates (0.3.0)
 
 Wer eine Kamera gekoppelt hat, kann im Tab Cameras ein signiertes Update
@@ -161,9 +178,9 @@ nutzt `camd` die Rockchip-Bibliotheken der Kamera selbst.
 2. Seite zum Einrichten in Connect Local; Kopplung, Status, Einstellungen,
    Logs und Neustart aus Connect Local (0.2).
 3. Signierte Updates mit Rückfall auf die vorige Version (0.3).
-4. Prusa Plugin Marketplace (0.4, diese Version).
-5. Vorschau in Connect Local, Nachtmodus.
-6. RTSP-Video.
+4. Prusa Plugin Marketplace (0.4).
+5. RTSP-Video (0.5).
+6. Vorschau in Connect Local, Nachtmodus.
 
 ## Danksagung
 

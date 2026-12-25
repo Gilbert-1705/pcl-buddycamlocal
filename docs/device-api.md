@@ -166,7 +166,9 @@ Kept for the page; an offer of that version goes away.
 `name` (page only, 1–40 characters), `width`/`height` (one of the sizes the
 generator offers), `flip` 0–3, `still_quality` 1–99,
 `still_min_interval_ms` 0–10000, `still_max_clients` 1–8, `still_user`,
-`still_password` (12–64 characters), `ircut` 0/1, `led` 0/1.
+`still_password` (12–64 characters), `ircut` 0/1, `led` 0/1,
+`rtsp` 0/1, `rtsp_fps` 5–30, `rtsp_kbps` 250–6000 (since 0.5.0; an older camera
+reports them in `settings_error` and applies the rest).
 
 Not from the page: Wi-Fi, address, NTP, time zone, `pcl_*`. They stay on the
 card, so a mistake from the network cannot take the camera off the network.

@@ -85,6 +85,29 @@ height=1080
 #   default: 0
 flip=0
 
+# ================================================================== video ====
+
+# H.264 video over RTSP for Home Assistant, VLC or a recorder:
+#   rtsp://<camera>:<rtsp_port>/video
+# User and password are still_user and still_password (Digest: the password
+# itself is not sent). The video is not encrypted. At most two viewers; the
+# encoder runs only while somebody watches. Only over TCP.
+# 1 = on, needs still_password.
+#   default: 0
+rtsp=0
+
+# Port; must differ from still_port.
+#   default: 554
+rtsp_port=554
+
+# Frames per second, 5..30.
+#   default: 15
+rtsp_fps=15
+
+# Average bit rate in kbit/s, 250..6000 (peaks up to half as much again).
+#   default: 2000
+rtsp_kbps=2000
+
 # ================================================================== board ====
 
 # 1: move the IR-cut filter in front of the sensor at start (true colours).
