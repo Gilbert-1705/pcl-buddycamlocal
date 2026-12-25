@@ -5,8 +5,9 @@
 | Port | Service | Protection |
 |---|---|---|
 | 80 (`still_port`) | `GET /still`, one JPEG | HTTP Basic (`still_user`, `still_password`); off without a password |
+| 554 (`rtsp_port`) | `/video`, H.264 over RTSP, TCP only | off by default (`rtsp=1` turns it on); RTSP Digest with the same user and password |
 
-Nothing else listens: no SSH, no telnet, no RTSP in this version.
+Nothing else listens: no SSH, no telnet.
 
 Since 0.2.0 the camera can call out to Connect Local (only with `pcl_url`
 set). Management never reaches the camera from the network: settings, log
@@ -25,6 +26,17 @@ requests and restarts travel in the answers to the camera's own requests.
   most `still_max_clients` connections are served at once.
 - **Slow clients cannot block others.** Each connection has its own thread
   (64 KB stack), 5 s read and write limits, and a 2 KB request limit.
+- **Video is off until somebody turns it on** (since 0.5.0), on the card or,
+  as the person who paired the camera, on the page.
+- **Video over TCP only.** RTP travels inside the authenticated RTSP
+  connection. A request for UDP or multicast is refused (461), so the camera
+  cannot be made to send a stream to a third address.
+- **RTSP limits.** Everything but `OPTIONS` needs the password. A nonce is
+  random and valid for one connection; three wrong answers close it, each
+  after 300 ms. Six connections, two viewers; a connection that does not get
+  to `PLAY` within 15 s is closed. Requests are at most 2 KB. A viewer that
+  cannot keep up loses frames, not the others. Frames in memory are capped at
+  512 KB.
 - **Constant-time comparison** of the credentials.
 - **Hardening of camd:** stack protector, `_FORTIFY_SOURCE=2`, full RELRO.
 - **Nothing in the camera's flash** is changed.
@@ -43,7 +55,8 @@ requests and restarts travel in the answers to the camera's own requests.
   keeps the SHA-256 of the camera's key, never the key; five wrong codes
   lock pairing for ten minutes.
 - **Remote settings are a short, checked list** (picture size, flip,
-  quality, interval, clients, user, password, IR-cut, LED), checked in the
+  quality, interval, clients, user, password, IR-cut, LED, video on/off with
+  frame and bit rate), checked in the
   module and again by camd's own parser. Wi-Fi, network, time and the
   `pcl_*` keys can only be changed on the card. A picture password sent
   from the page is kept by the module only until the camera reports it
@@ -84,6 +97,14 @@ requests and restarts travel in the answers to the camera's own requests.
 - HTTP Basic over plain HTTP: the password is readable for anyone who can
   read the Wi-Fi traffic (WPA2 keeps outsiders out, not other devices on the
   same network). TLS on the camera is planned together with pairing.
+- RTSP Digest uses MD5, because that is what players speak. The password is
+  not sent, but somebody who records the login can try passwords against it
+  offline: use a long random one (the page makes one). The video itself is
+  not encrypted. Turning video on does not make `/still` any safer: it still
+  sends the password with HTTP Basic.
+- A device on the same network can keep all six RTSP connections busy and
+  lock viewers out for as long as it goes on. Pictures and Connect Local are
+  not affected.
 - `camera.conf` holds the Wi-Fi and picture passwords in plain text on the
   FAT card.
 - Anyone who reaches Connect Local can ask to be paired as a camera. That

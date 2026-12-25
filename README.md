@@ -6,10 +6,10 @@ Local firmware for the Buddy3D printer camera, to be managed from
 Prusa Connect Local. The camera talks to nothing but your own network: no
 vendor app, no cloud.
 
-> **Status: 0.4.0, first release for the Prusa Plugin Marketplace.** Tested
-> on a Buddy3D camera of a Prusa CORE One: pictures over HTTP, pairing,
-> status, settings, logs, restart and signed updates with fallback, all
-> from Connect Local and without an API token. Use at your own risk; see
+> **Status: 0.5.0.** Tested on a Buddy3D camera of a Prusa CORE One:
+> pictures over HTTP, RTSP video, pairing, status, settings, logs, restart
+> and signed updates with fallback, all from Connect Local and without an
+> API token. Use at your own risk; see
 > [Security](#security).
 
 You need two parts:
@@ -66,6 +66,29 @@ restart it or unpair it, and anyone with access can see its status and fetch
 its logs. The camera always calls in; nothing on it listens for management.
 Protocol: [docs/device-api.md](docs/device-api.md).
 
+With several cameras, **BuddyCam Local** in the sidebar (0.5.0) lists them one
+line each; *Settings* opens the form right there. *Take over from* fills it
+with another camera's settings, to check and save; orientation, picture user
+and password stay the camera's own. If you do not want the sidebar entry,
+switch it off under *Where it shows* on the extension's page.
+
+### Video over RTSP (0.5.0, off by default)
+
+`rtsp=1` in `camera.conf`, or **Video (RTSP)** in the camera's settings on the
+Cameras tab, serves H.264 video at
+
+```
+rtsp://<camera>:554/video
+```
+
+for Home Assistant, VLC, ffmpeg or a recorder, with the picture user and
+password. Default: 15 frames per second at about 2 Mbit/s (`rtsp_fps`,
+`rtsp_kbps`), in the picture size set for the camera. At most two viewers;
+the encoder runs only while somebody watches. Video goes over TCP only; most
+players switch by themselves, others need a setting such as
+`-rtsp_transport tcp`. The video is not encrypted, and browsers (so also
+Connect Local) cannot play RTSP.
+
 ### Updates (0.3.0)
 
 The person who paired a camera can upload a signed update (`.bclup`, from a
@@ -113,7 +136,8 @@ stock start script would install them.
 
 ## Build
 
-Needs Linux x86-64 with `git`, `make` and a C compiler (for the host tests).
+Needs Linux x86-64 with `git`, `make` and a C compiler; the host tests also use
+`curl`, `nc`, `python3` and `ffmpeg`.
 
 ```sh
 make -C firmware test     # host tests, no camera needed
@@ -135,6 +159,8 @@ pinned commit into `firmware/.sdk/` (not part of this repository). At run time
 - The picture password travels in HTTP Basic over plain HTTP. Anyone who can
   read your Wi-Fi traffic can read it. Use a password used nowhere else and,
   if you can, a separate network for cameras.
+- RTSP video is off by default. It asks for the same password without sending
+  it, but the video itself is not encrypted.
 - `camera.conf` holds the Wi-Fi and picture passwords in plain text on the
   card. Keep the card to yourself.
 - No remote shell: no SSH, no telnet.
@@ -158,9 +184,9 @@ pinned commit into `firmware/.sdk/` (not part of this repository). At run time
 2. Camera setup page in Connect Local; pairing, status, settings, logs and
    restart from Connect Local (0.2).
 3. Signed updates with fallback to the previous version (0.3).
-4. Prusa Plugin Marketplace (0.4, this version).
-5. Preview in Connect Local, night mode.
-6. RTSP video.
+4. Prusa Plugin Marketplace (0.4).
+5. RTSP video (0.5).
+6. Preview in Connect Local, night mode.
 
 ## Credits
 

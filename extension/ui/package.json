@@ -1,6 +1,6 @@
 {
   "name": "pcl-buddycamlocal-ui",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "The page of BuddyCam Local in Prusa Connect Local: fills in camera.conf for a camera's SD card.",
   "license": "MIT",
@@ -8,7 +8,7 @@
   "scripts": {
     "build": "vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
-    "test": "node --experimental-strip-types --test src/conf.test.ts"
+    "test": "node --experimental-strip-types --test src/conf.test.ts src/copy.test.ts"
   },
   "dependencies": {
     "@prusa/connect": "0.1.0",

@@ -12,7 +12,9 @@ documentation, from the project:
 
 ## What you get
 
-Two tabs under Settings → Extensions → BuddyCam Local:
+A page in the sidebar, **BuddyCam Local**, with one line per camera, quick to
+go through when there are several; it can be switched off under *Where it
+shows*. And two tabs under Settings → Extensions → BuddyCam Local:
 
 - **Cameras**: every camera that reports to Connect Local, with live status
   (firmware, uptime, frame rate, Wi-Fi signal, free memory, address).
@@ -22,7 +24,12 @@ Two tabs under Settings → Extensions → BuddyCam Local:
   - Anyone signed in sees the cameras, may pair a waiting one, fetch logs
     and forget a camera nobody has paired.
   - Only the person who paired a camera may rename it, change its settings,
-    restart it, upload an update for it or unpair it.
+    restart it, upload an update for it or unpair it. The settings of another
+    camera can be taken over into the form, except orientation, picture user
+    and password.
+  - Settings include H.264 video over RTSP for Home Assistant, VLC or a
+    recorder. It is off until switched on, needs firmware 0.5.0, and is not
+    shown in Connect Local.
 - **Camera setup**: fills in `camera.conf` for the camera's SD card (Wi-Fi,
   address, time, picture password, Connect Local link), checked by the same
   rules as the firmware. It runs in the browser; nothing typed there is sent

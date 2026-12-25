@@ -207,7 +207,8 @@ func TestSettingsReachTheCameraAndThePasswordIsDropped(t *testing.T) {
 	r.pair()
 	r.state(0, "")
 
-	in := map[string]any{"still_quality": 90, "flip": 3, "width": 1280, "height": 720, "still_password": goodPw}
+	in := map[string]any{"still_quality": 90, "flip": 3, "width": 1280, "height": 720, "still_password": goodPw,
+		"rtsp": 1, "rtsp_fps": 10, "rtsp_kbps": 1500}
 
 	// Only the person who paired it.
 	if code, out, _ := r.do(other, "PUT", "/cameras/"+camID+"/settings", in); code != 403 || out["code"] != CodeNotYourPairing {
@@ -227,7 +228,8 @@ func TestSettingsReachTheCameraAndThePasswordIsDropped(t *testing.T) {
 	// The camera gets everything, password included.
 	out := r.state(0, "")
 	s, _ := out["settings"].(map[string]any)
-	if out["settings_rev"] != 1.0 || s["still_quality"] != 90.0 || s["still_password"] != goodPw || s["width"] != 1280.0 {
+	if out["settings_rev"] != 1.0 || s["still_quality"] != 90.0 || s["still_password"] != goodPw || s["width"] != 1280.0 ||
+		s["rtsp"] != 1.0 || s["rtsp_fps"] != 10.0 || s["rtsp_kbps"] != 1500.0 {
 		t.Fatalf("state answer: %v", out)
 	}
 
@@ -269,6 +271,9 @@ func TestSettingsAreChecked(t *testing.T) {
 		{map[string]any{"still_password": "short"}, "still_password"},
 		{map[string]any{"still_password": "tab\there and long"}, "still_password"},
 		{map[string]any{"led": 2}, "led"},
+		{map[string]any{"rtsp": 2}, "rtsp"},
+		{map[string]any{"rtsp_fps": 31}, "rtsp_fps"},
+		{map[string]any{"rtsp_kbps": 249}, "rtsp_kbps"},
 	} {
 		code, out, _ := r.do(owner, "PUT", "/cameras/"+camID+"/settings", c.in)
 		params, _ := out["params"].(map[string]any)
@@ -279,7 +284,7 @@ func TestSettingsAreChecked(t *testing.T) {
 
 	// Unknown or forbidden keys are refused, not dropped: settings replace
 	// the whole set, so a dropped key would reset the camera to its card.
-	for _, in := range []map[string]any{{"wifi_ssid": "x"}, {"pcl_url": "https://x"}, {"still_quality": 70, "qualty": 1}} {
+	for _, in := range []map[string]any{{"wifi_ssid": "x"}, {"pcl_url": "https://x"}, {"rtsp_port": 8554}, {"still_quality": 70, "qualty": 1}} {
 		code, out, _ := r.do(owner, "PUT", "/cameras/"+camID+"/settings", in)
 		if code != 400 || out["code"] != CodeBadRequest {
 			t.Errorf("%v: %d %v", in, code, out)
@@ -453,7 +458,7 @@ func TestNumbersAtTheEdges(t *testing.T) {
 	r.pair()
 
 	edges := []string{"2147483648", "-2147483649", "9223372036854775807", "9223372036854775808", "-9223372036854775809", "1e30", "1.5"}
-	for _, key := range []string{"still_quality", "flip", "still_max_clients", "still_min_interval_ms", "width", "ircut", "led"} {
+	for _, key := range []string{"still_quality", "flip", "still_max_clients", "still_min_interval_ms", "width", "ircut", "led", "rtsp", "rtsp_fps", "rtsp_kbps"} {
 		for _, v := range edges {
 			in := map[string]any{key: json.RawMessage(v)}
 			if key == "width" {

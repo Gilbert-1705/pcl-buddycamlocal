@@ -30,6 +30,9 @@ jobs:
           path: firmware/.deps
           key: firmware-deps-${{ hashFiles('firmware/scripts/fetch-deps.sh') }}
 
+      - name: ffmpeg (player in the RTSP test)
+        run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends ffmpeg
+
       - name: Host tests
         run: make -C firmware test
 
