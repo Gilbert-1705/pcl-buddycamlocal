@@ -11,6 +11,13 @@ All notable changes to this project are documented here. Versions follow
   `rtsp_kbps`; all but the port also on the Cameras tab). RTSP Digest with the
   picture user and password, TCP only, at most two viewers, and the encoder
   runs only while somebody watches.
+- A page in the sidebar with one line per camera, for going through several
+  quickly. An operator can switch it off under *Where it shows*.
+- *Take over from* in a camera's settings fills the form with another camera's
+  settings; orientation, picture user and password stay.
+
+### Fixed
+- The link to *Camera setup* in the assistant led back to the Cameras tab.
 
 The start script is unchanged: the update needs no restart of the camera.
 

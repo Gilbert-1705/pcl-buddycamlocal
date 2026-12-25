@@ -8,7 +8,7 @@
   "scripts": {
     "build": "vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
-    "test": "node --experimental-strip-types --test src/conf.test.ts"
+    "test": "node --experimental-strip-types --test src/conf.test.ts src/copy.test.ts"
   },
   "dependencies": {
     "@prusa/connect": "0.1.0",

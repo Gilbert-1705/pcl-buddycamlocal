@@ -66,6 +66,12 @@ restart it or unpair it, and anyone with access can see its status and fetch
 its logs. The camera always calls in; nothing on it listens for management.
 Protocol: [docs/device-api.md](docs/device-api.md).
 
+With several cameras, **BuddyCam Local** in the sidebar (0.5.0) lists them one
+line each; *Settings* opens the form right there. *Take over from* fills it
+with another camera's settings, to check and save; orientation, picture user
+and password stay the camera's own. If you do not want the sidebar entry,
+switch it off under *Where it shows* on the extension's page.
+
 ### Video over RTSP (0.5.0, off by default)
 
 `rtsp=1` in `camera.conf`, or **Video (RTSP)** in the camera's settings on the

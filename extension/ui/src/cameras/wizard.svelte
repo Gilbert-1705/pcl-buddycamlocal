@@ -6,7 +6,7 @@
 <script lang="ts">
   import { Button, Input } from '@prusa/connect-ui/primitives';
 
-  import { type Camera, pairCamera, Refused } from '../api';
+  import { type Camera, namespace, pairCamera, Refused } from '../api';
   import { heldHost } from '../host';
 
   interface Props {
@@ -30,7 +30,10 @@
 
   const asking = $derived((cameras ?? []).filter((c) => c.pairing.state === 'pending'));
   const camera = $derived(asking.find((c) => c.id === chosen) ?? asking[0]);
-  const setupHref = $derived(window.location.pathname.replace(/\/cameras\/?$/, '/setup'));
+  // From the sidebar page as well as from the settings tab; what stands
+  // before either is a prefix the app may be served under. The app names a tab
+  // by the module and the tab's id.
+  const setupHref = `${window.location.pathname.replace(/\/(m|settings)\/.*$/, '')}/settings/extensions/${namespace}/${namespace}.setup`;
   const server = window.location.host;
   const port = window.location.port || '443';
 

@@ -1,7 +1,8 @@
 # BuddyCam Local for Prusa Connect Local.
 #
 # A module with both halves: the Go process (main.go) serves the cameras'
-# device API and the page's API (docs/device-api.md); the page under
+# device API and the page's API (docs/device-api.md); the page in the
+# sidebar and the Cameras tab under
 # Settings, Extensions, BuddyCam Local lists the cameras (pairing, status,
 # settings, logs, restart) and fills in camera.conf for a camera's SD card.
 #
@@ -77,6 +78,12 @@ ui:
   entry: ui/index.js
   library: ">=0.1.0 <1.0.0"
   contributes:
+    # An operator can take the page out of the sidebar on the extension's own
+    # page, tab "Where it shows". The Cameras settings tab stays.
+    pages:
+      - path: cameras
+        title: BuddyCam Local
+        icon: list-checks
     settings:
       - id: cameras
         title: Cameras

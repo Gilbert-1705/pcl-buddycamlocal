@@ -69,6 +69,13 @@ entkoppeln; alle mit Zugang sehen ihren Status und können die Logs holen.
 Die Kamera ruft immer selbst an; auf ihr lauscht nichts für die Verwaltung.
 Protokoll: [docs/device-api.md](docs/device-api.md).
 
+Bei mehreren Kameras listet **BuddyCam Local** in der Seitenleiste (0.5.0) sie
+mit je einer Zeile; *Einstellungen* öffnet das Formular direkt dort.
+*Übernehmen von* füllt es mit den Einstellungen einer anderen Kamera, zum
+Prüfen und Speichern; Ausrichtung, Bild-Benutzer und Passwort bleiben die der
+Kamera. Wer den Eintrag in der Seitenleiste nicht möchte, schaltet ihn auf der
+Seite der Erweiterung unter *Where it shows* aus.
+
 ### Video über RTSP (0.5.0, standardmäßig aus)
 
 `rtsp=1` in `camera.conf` oder **Video (RTSP)** in den Einstellungen der Kamera
