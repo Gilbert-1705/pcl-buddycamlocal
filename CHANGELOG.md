@@ -7,6 +7,8 @@ All notable changes to this project are documented here. Versions follow
 
 ## [0.5.0]
 
+Holds the security fixes of 0.4.1.
+
 ### Added
 - H.264 video over RTSP at `rtsp://<camera>:554/video` for Home Assistant,
   VLC or a recorder. Off by default (`rtsp`, `rtsp_port`, `rtsp_fps`,
@@ -16,13 +18,28 @@ All notable changes to this project are documented here. Versions follow
   why the connection ended.
 - A page in the sidebar with one line per camera, for going through several
   quickly. An operator can switch it off under *Where it shows*.
-- *Take over from* in a camera's settings fills the form with another camera's
-  settings; orientation, picture user and password stay.
+- *Take over from* in a camera's settings fills the form with the settings of
+  another camera you paired; orientation, picture user and password stay.
 
 ### Fixed
 - The link to *Camera setup* in the assistant led back to the Cameras tab.
 
 The start script is unchanged: the update needs no restart of the camera.
+
+## [0.4.1] - 2026-12-28
+
+Fixes from Prusa's review of 0.4.0. The firmware is unchanged apart from its
+version.
+
+### Security
+- Unpairing a camera drops a new picture password the camera had not taken
+  yet; before, the next key paired under the same camera id received it.
+  Logs, an update on offer and open requests go with it. Pairing drops them
+  too, which clears records left by earlier versions.
+- The page links only to private addresses (RFC 1918) for a camera waiting
+  to be paired; before, any IPv4 address was taken.
+- A camera's address, settings and logs are only shown to the person who
+  paired it, and only that person can ask for its logs.
 
 ## [0.4.0] - 2026-12-24
 

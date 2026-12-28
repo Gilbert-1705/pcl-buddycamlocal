@@ -64,7 +64,8 @@ hinzufügen“) führt durch Einstellungsdatei, Netzwerk, Start, Bild und Code:
 Gekoppelt wird mit dem sechsstelligen Code, der in ihr Bild eingeblendet
 ist. Danach kann die Person, die sie
 gekoppelt hat, die Bildeinstellungen ändern, sie neu starten oder
-entkoppeln; alle mit Zugang sehen ihren Status und können die Logs holen.
+entkoppeln; nur diese Person sieht Adresse, Einstellungen und Logs, alle
+anderen mit Zugang nur den Status.
 Die Kamera ruft immer selbst an; auf ihr lauscht nichts für die Verwaltung.
 Protokoll: [docs/device-api.md](docs/device-api.md).
 

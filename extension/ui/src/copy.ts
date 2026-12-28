@@ -1,5 +1,5 @@
 // Taking over the settings of another camera.
-import type { Settings } from './api';
+import type { Camera, Settings } from './api';
 
 // What belongs to one camera and is left alone: how it is mounted (flip) and
 // the picture user, which other programs have in their addresses. The picture
@@ -13,6 +13,14 @@ const without = <T extends Loose>(s: T): Loose => {
   for (const k of own) delete out[k];
   return out;
 };
+
+/**
+ * The cameras whose settings can be taken over into the form of camera `id`:
+ * paired by the same person. Of anyone else's the server sends empty settings,
+ * which would read as "nothing set here".
+ */
+export const copySources = <T extends Pick<Camera, 'id' | 'may_change'>>(id: string, cameras: readonly T[]): T[] =>
+  cameras.filter((o) => o.id !== id && o.may_change);
 
 /** Something was set on the page that can be taken over. */
 export const hasCopyable = (s: Settings): boolean => Object.values(without(s)).some((v) => v !== undefined);

@@ -21,12 +21,13 @@ shows*. And two tabs under Settings → Extensions → BuddyCam Local:
   *Add a camera* walks through settings file, network, start, picture and
   pairing. A camera is paired with the six-digit code drawn into its own
   picture.
-  - Anyone signed in sees the cameras, may pair a waiting one, fetch logs
-    and forget a camera nobody has paired.
-  - Only the person who paired a camera may rename it, change its settings,
-    restart it, upload an update for it or unpair it. The settings of another
-    camera can be taken over into the form, except orientation, picture user
-    and password.
+  - Anyone signed in sees the cameras and their status, may pair a waiting
+    one and forget a camera nobody has paired.
+  - Only the person who paired a camera sees its address, settings and logs,
+    and may rename it, change its settings, fetch its logs, restart it,
+    upload an update for it or unpair it. The settings of another camera the
+    same person paired can be taken over into the form, except orientation,
+    picture user and password.
   - Settings include H.264 video over RTSP for Home Assistant, VLC or a
     recorder. It is off until switched on, needs firmware 0.5.0, and is not
     shown in Connect Local.

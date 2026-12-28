@@ -62,8 +62,8 @@ reports to Connect Local every 10 seconds over verified TLS; no API token is
 needed. The **Cameras** tab lists it, and its assistant ("Add a camera")
 walks through settings file, network, start, picture and code: you pair the
 camera with the six-digit code drawn into its picture. Then the person who paired it can change its picture settings,
-restart it or unpair it, and anyone with access can see its status and fetch
-its logs. The camera always calls in; nothing on it listens for management.
+restart it, fetch its logs or unpair it; anyone else with access sees only its
+status. The camera always calls in; nothing on it listens for management.
 Protocol: [docs/device-api.md](docs/device-api.md).
 
 With several cameras, **BuddyCam Local** in the sidebar (0.5.0) lists them one

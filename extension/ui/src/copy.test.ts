@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { copyFrom, hasCopyable } from './copy.ts';
+import { copyFrom, copySources, hasCopyable } from './copy.ts';
 
 test('takes the settings over, but not mounting, user and password', () => {
   const from = { width: 1280, height: 720, still_quality: 70, rtsp: 1, flip: 3, still_user: 'other' };
@@ -21,4 +21,12 @@ test('knows when there is nothing to take over', () => {
   assert.equal(hasCopyable({}), false);
   assert.equal(hasCopyable({ flip: 1, still_user: 'x' }), false);
   assert.equal(hasCopyable({ led: 0 }), true);
+});
+
+test('only the cameras the same person paired are offered', () => {
+  const mine = { id: 'a', may_change: true };
+  const second = { id: 'b', may_change: true };
+  const others = { id: 'c', may_change: false };
+  assert.deepEqual(copySources('a', [mine, second, others]), [second]);
+  assert.deepEqual(copySources('a', [mine, others]), []);
 });
