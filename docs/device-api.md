@@ -46,7 +46,8 @@ As in pcl-spool-station: the module keeps only the key's SHA-256
 1. Every `hello` carries the camera's `key` and a 6-digit `pair_code` (a
    paired camera sends one too, in case the module has forgotten the
    pairing). It also sends its own IPv4 address (`ip`), which the page uses
-   for a link to the picture. A camera that is not paired draws the code
+   for a link to the picture; only a private address (RFC 1918) is taken,
+   any other is ignored. A camera that is not paired draws the code
    into its pictures (`/still`), so a person who can see the camera's
    picture can pair it. The answer is
    `403 camera/PAIRING_REQUIRED`; the request is kept for ten minutes.
@@ -59,7 +60,10 @@ Five wrong codes block pairing that camera for ten minutes
 (`429 camera/PAIRING_LOCKED`); the code guessed at is not taken again
 (`params.new_code: true` in the next `hello` answer), and the camera shows a
 new one. Only the person who paired a camera may unpair it, rename it,
-change its settings, restart it or offer it an update. A camera that finds itself unpaired makes a new key.
+change its settings, ask for its logs, restart it or offer it an update.
+Unpairing removes what the pairing kept for the camera: a picture password it
+has not taken yet, the logs, an update on offer and open requests. A camera
+that finds itself unpaired makes a new key.
 
 ## Camera
 
@@ -178,10 +182,10 @@ that it applied it; afterwards the module keeps only "set on <date>".
 
 | Route | |
 |---|---|
-| `GET /cameras` | every camera: record, live status, pairing, settings, last log |
+| `GET /cameras` | every camera: record, live status, pairing; its address, settings and last log only for the person who paired it |
 | `PATCH /cameras/{id}` | `{ "name" }`; a paired camera only by the person who paired it |
 | `PUT /cameras/{id}/settings` | the settings above; only the person who paired |
-| `POST /cameras/{id}/log` | ask for the logs; they appear in `GET /cameras` within ~10 s |
+| `POST /cameras/{id}/log` | ask for the logs; they appear in `GET /cameras` within ~10 s; only the person who paired |
 | `POST /cameras/{id}/restart` | `{ "what": "camd" | "camera" }`; only the person who paired |
 | `POST /cameras/{id}/pair`, `DELETE /cameras/{id}/pair` | as above |
 | `DELETE /cameras/{id}` | forget an unpaired camera (it belongs to nobody: any person who operates) |

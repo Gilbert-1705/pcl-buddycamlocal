@@ -3,6 +3,7 @@ package cam
 import (
 	"context"
 	"net/http"
+	"net/netip"
 	"regexp"
 	"strings"
 	"time"
@@ -60,12 +61,7 @@ func (s *Service) hello(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		address := in.IP
-		if !ipv4.MatchString(address) {
-			address = ""
-		}
-
-		fresh, ok := s.offerPairing(in.Camera, in.Key, in.PairCode, in.Firmware, address)
+		fresh, ok := s.offerPairing(in.Camera, in.Key, in.PairCode, in.Firmware, privateIPv4(in.IP))
 		if !ok {
 			problem(w, http.StatusTooManyRequests, CodeTooManyUnpaired, "Too many cameras are asking to be paired",
 				"Pair or forget one on the page, or wait ten minutes.", nil)
@@ -125,6 +121,19 @@ type stateOut struct {
 }
 
 var ipv4 = regexp.MustCompile(`^[0-9]{1,3}(\.[0-9]{1,3}){3}$`)
+
+// privateIPv4 returns the address when it is a private one (RFC 1918), else
+// "". Anyone who reaches the server can send a hello, and the page makes a
+// link of the address where a person enters the picture password, so it must
+// not lead out of the local network.
+func privateIPv4(v string) string {
+	a, err := netip.ParseAddr(v)
+	if err != nil || !a.Is4() || !a.IsPrivate() {
+		return ""
+	}
+
+	return a.String()
+}
 
 // cleanStatus keeps a camera's report within the shapes the page draws.
 func cleanStatus(in Status) Status {

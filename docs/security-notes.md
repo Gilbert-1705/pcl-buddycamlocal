@@ -47,14 +47,19 @@ requests and restarts travel in the answers to the camera's own requests.
   module and again by camd's own parser. Wi-Fi, network, time and the
   `pcl_*` keys can only be changed on the card. A picture password sent
   from the page is kept by the module only until the camera reports it
-  applied.
+  applied, or until the camera is unpaired (since 0.4.1).
 - **Who may do what.** Every page route that changes something needs a
   signed-in person (since 0.4.0). The person who paired a camera alone may
-  rename it, change its settings, restart it, unpair it and offer it an
-  update. Any person who may operate the module may see the cameras, pair a
-  waiting one, forget one that is not paired (it belongs to nobody) and ask
-  a paired camera for its logs: the logs hold no secrets, and asking only
-  makes the camera send them once.
+  rename it, change its settings, ask for its logs, restart it, unpair it
+  and offer it an update, and only that person sees its address, settings
+  and logs (since 0.4.1). Any person who may operate the module may pair a
+  waiting camera and forget one that is not paired (it belongs to nobody).
+  Everyone who may view the extension sees the other cameras' names and
+  live status, and the address of a camera waiting to be paired.
+- **Address of a waiting camera (since 0.4.1).** A `hello` needs no
+  credential, and the page makes a link of the address in it. Only private
+  addresses (RFC 1918) are taken, so the link cannot lead out of the local
+  network.
 - **Signed updates (since 0.3.0).** The camera installs only a package whose
   ECDSA P-384 signature checks out against `buddycam/update.pub` on its card,
   whose SHA-256 matches, that holds only `camd`, `VERSION` and `lp_app.sh`,
@@ -96,8 +101,11 @@ requests and restarts travel in the answers to the camera's own requests.
   match and pairing fails until the camera asks again (10 s). Nothing is
   paired to the wrong key unless the code from that camera's picture is
   known.
-- Logs fetched from the camera are kept by the module for 24 hours and are
-  visible to every operator of Connect Local.
+- A device in the local network can ask to be paired with its own address
+  and would get the picture password if you enter it there. Pair only a
+  camera you just started, and compare the address with your router's list.
+- Logs fetched from the camera are kept by the module for 24 hours, or until
+  the camera is unpaired.
 - The camera's key (`buddycam/pcl-id`) and a picture password set from the
   page (`buddycam/remote.conf`) are in plain text on the card, like
   `camera.conf`.

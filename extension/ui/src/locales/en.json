@@ -119,7 +119,7 @@
   "settings.saved": "Settings for {name} saved. The camera takes them with its next report.",
   "settings.onTheWay": "New settings are on their way to the camera.",
   "settings.refused": "The camera refused: {keys}",
-  "settings.notYours": "Only the person who paired this camera can change or restart it.",
+  "settings.notYours": "Only the person who paired this camera can change or restart it and see its address, settings and logs.",
   "error.camera/WRONG_PAIRING_CODE": "That is not the code in the camera's picture.",
   "error.camera/PAIRING_LOCKED": "Too many wrong codes. Pairing is blocked for ten minutes; the camera will show a new code.",
   "error.camera/NO_PAIRING": "The camera is not asking to be paired.",

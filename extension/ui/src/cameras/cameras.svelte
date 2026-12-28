@@ -200,7 +200,7 @@
               <dt class="text-muted-foreground">{t('status.fps')}</dt><dd>{c.live.fps.toFixed(1)}</dd>
               <dt class="text-muted-foreground">{t('status.memory')}</dt><dd>{(c.live.mem_available_kb / 1024).toFixed(1)} MB</dd>
               <dt class="text-muted-foreground">{t('status.wifi')}</dt><dd>{c.live.rssi_dbm < 0 ? `${c.live.rssi_dbm} dBm` : c.live.rssi_dbm}</dd>
-              <dt class="text-muted-foreground">{t('status.address')}</dt><dd>{c.live.ip}</dd>
+              {#if c.live.ip}<dt class="text-muted-foreground">{t('status.address')}</dt><dd>{c.live.ip}</dd>{/if}
               <dt class="text-muted-foreground">{t('status.pictures')}</dt><dd>{c.live.pictures}</dd>
               <dt class="text-muted-foreground">{t('status.size')}</dt><dd>{c.live.width} × {c.live.height}</dd>
             </dl>
@@ -229,10 +229,10 @@
           {/if}
 
           <div class="flex flex-wrap gap-2">
-            <Button variant="secondary" disabled={!c.live?.online || c.log_asked} onclick={() => act(() => askLog(c.id), t('log.asked'))}>
-              {c.log_asked ? t('log.waiting') : t('log.button')}
-            </Button>
             {#if c.may_change}
+              <Button variant="secondary" disabled={!c.live?.online || c.log_asked} onclick={() => act(() => askLog(c.id), t('log.asked'))}>
+                {c.log_asked ? t('log.waiting') : t('log.button')}
+              </Button>
               <Button variant="secondary" onclick={() => (editing === c.id ? (editing = '') : edit(c))}>
                 {t('settings.button')}
               </Button>

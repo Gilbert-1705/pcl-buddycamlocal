@@ -6,7 +6,7 @@ Local firmware for the Buddy3D printer camera, to be managed from
 Prusa Connect Local. The camera talks to nothing but your own network: no
 vendor app, no cloud.
 
-> **Status: 0.4.0, first release for the Prusa Plugin Marketplace.** Tested
+> **Status: 0.4.1.** Tested
 > on a Buddy3D camera of a Prusa CORE One: pictures over HTTP, pairing,
 > status, settings, logs, restart and signed updates with fallback, all
 > from Connect Local and without an API token. Use at your own risk; see
@@ -62,8 +62,8 @@ reports to Connect Local every 10 seconds over verified TLS; no API token is
 needed. The **Cameras** tab lists it, and its assistant ("Add a camera")
 walks through settings file, network, start, picture and code: you pair the
 camera with the six-digit code drawn into its picture. Then the person who paired it can change its picture settings,
-restart it or unpair it, and anyone with access can see its status and fetch
-its logs. The camera always calls in; nothing on it listens for management.
+restart it, fetch its logs or unpair it; anyone else with access sees only its
+status. The camera always calls in; nothing on it listens for management.
 Protocol: [docs/device-api.md](docs/device-api.md).
 
 ### Updates (0.3.0)

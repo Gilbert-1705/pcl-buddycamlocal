@@ -6,6 +6,7 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"regexp"
 	"time"
@@ -268,6 +269,14 @@ func (s *Service) pagePair(w http.ResponseWriter, r *http.Request) {
 	delete(s.pendings, id)
 	s.mu.Unlock()
 
+	// Whatever an earlier pairing left goes first: this key may belong to
+	// another camera or another person.
+	if err := s.dropLeftovers(r.Context(), id); err != nil {
+		storeFailed(w, "What an earlier pairing left could not be removed")
+
+		return
+	}
+
 	// The camera gets its record now, made by a signed-in person.
 	if _, err := s.noteCamera(r.Context(), id, firmware); err != nil {
 		storeFailed(w, "The camera could not be stored")
@@ -283,6 +292,39 @@ func (s *Service) pagePair(w http.ResponseWriter, r *http.Request) {
 	}
 
 	answer(w, http.StatusOK, s.pairingView(r.Context(), id, routesapi.PrincipalOf(r)))
+}
+
+// dropLeftovers removes what one pairing must not hand to the next: a
+// picture password the camera never took, the logs, an update on offer and
+// everything asked of the camera. Unpairing calls it, and pairing again:
+// that covers records of versions that did not (up to 0.4.0) and a request
+// of the old camera that was under way while it was unpaired.
+func (s *Service) dropLeftovers(ctx context.Context, id string) error {
+	rec, err := s.record(ctx, id)
+	if err != nil && !errors.Is(err, ErrNoRecord) {
+		return err
+	}
+
+	if err == nil && rec.PendingPassword != "" {
+		rec.PendingPassword = ""
+		if err := s.putJSON(ctx, "camera/"+id, rec); err != nil {
+			return err
+		}
+	}
+
+	for _, k := range []string{"log/", "upoffer/"} {
+		if err := s.store.Delete(ctx, k+id); err != nil && !errors.Is(err, ErrNoRecord) {
+			return err
+		}
+	}
+
+	s.mu.Lock()
+	delete(s.live, id)
+	delete(s.logAsked, id)
+	delete(s.restart, id)
+	s.mu.Unlock()
+
+	return nil
 }
 
 // pageUnpair removes a camera's pairing. Only the person who paired it may;
@@ -302,6 +344,14 @@ func (s *Service) pageUnpair(w http.ResponseWriter, r *http.Request) {
 	// page routes need one) may be released by anyone who may operate.
 	if p.PairedBy != "" && p.PairedBy != routesapi.PrincipalOf(r) {
 		problem(w, http.StatusForbidden, CodeNotYourPairing, "Only the person who paired the camera can unpair it", "", nil)
+
+		return
+	}
+
+	// Before the pairing goes: if this fails, the camera stays paired and
+	// unpairing can be tried again.
+	if err := s.dropLeftovers(r.Context(), id); err != nil {
+		storeFailed(w, "What the pairing kept could not be removed")
 
 		return
 	}

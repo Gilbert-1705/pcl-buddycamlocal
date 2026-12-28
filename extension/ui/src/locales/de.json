@@ -119,7 +119,7 @@
   "settings.saved": "Einstellungen für {name} gespeichert. Die Kamera übernimmt sie mit ihrer nächsten Meldung.",
   "settings.onTheWay": "Neue Einstellungen sind unterwegs zur Kamera.",
   "settings.refused": "Die Kamera hat abgelehnt: {keys}",
-  "settings.notYours": "Nur die Person, die diese Kamera gekoppelt hat, kann sie ändern oder neu starten.",
+  "settings.notYours": "Nur die Person, die diese Kamera gekoppelt hat, kann sie ändern oder neu starten und sieht Adresse, Einstellungen und Logs.",
   "error.camera/WRONG_PAIRING_CODE": "Das ist nicht der Code im Bild der Kamera.",
   "error.camera/PAIRING_LOCKED": "Zu viele falsche Codes. Koppeln ist zehn Minuten gesperrt; die Kamera zeigt dann einen neuen Code.",
   "error.camera/NO_PAIRING": "Die Kamera fragt nicht nach einer Kopplung.",

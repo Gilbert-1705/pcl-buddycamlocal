@@ -12,7 +12,8 @@ import (
 )
 
 // CameraView is one camera as the page lists it. It never holds the pending
-// picture password.
+// picture password. The address, the settings (with the picture user) and the
+// logs are only in the view of the person who paired the camera.
 type CameraView struct {
 	ID              string      `json:"id"`
 	Name            string      `json:"name"`
@@ -30,7 +31,8 @@ type CameraView struct {
 	MayChange       bool        `json:"may_change"`
 	Update          *UpdateView `json:"update,omitempty"`
 	// Address is what a camera asking to be paired gave as its own, for the
-	// link to its picture. Empty once paired: then live.ip has it.
+	// link to its picture (private addresses only). Empty once paired: then
+	// live.ip has it.
 	Address string `json:"address,omitempty"`
 }
 
@@ -59,15 +61,18 @@ func (s *Service) pageCameras(w http.ResponseWriter, r *http.Request) {
 		v := CameraView{
 			ID: rec.ID, Name: rec.Name, Firmware: rec.Firmware,
 			FirstSeen: rec.FirstSeen.Format(timeFormat), LastSeen: rec.LastSeen.Format(timeFormat),
-			SettingsRev: rec.SettingsRev, Settings: rec.Settings, PasswordPending: rec.PendingPassword != "",
-			Pairing: s.pairingView(r.Context(), id, principal),
-		}
-		if rec.PasswordSetAt != nil {
-			v.PasswordSetAt = rec.PasswordSetAt.Format(timeFormat)
+			SettingsRev: rec.SettingsRev, Pairing: s.pairingView(r.Context(), id, principal),
 		}
 
 		if p, ok := s.pairing(r.Context(), id); ok {
 			v.MayChange = p.PairedBy != "" && p.PairedBy == principal
+		}
+
+		if v.MayChange {
+			v.Settings, v.PasswordPending = rec.Settings, rec.PendingPassword != ""
+			if rec.PasswordSetAt != nil {
+				v.PasswordSetAt = rec.PasswordSetAt.Format(timeFormat)
+			}
 		}
 
 		v.Update = s.updateViewOf(r.Context(), id)
@@ -75,10 +80,10 @@ func (s *Service) pageCameras(w http.ResponseWriter, r *http.Request) {
 		if raw, err := s.store.Get(r.Context(), "log/"+id); err == nil {
 			var up LogUpload
 			if json.Unmarshal(raw, &up) == nil {
-				if now.Sub(up.At) < logKeepFor {
-					v.Log = &up
-				} else {
+				if now.Sub(up.At) >= logKeepFor {
 					_ = s.store.Delete(r.Context(), "log/"+id)
+				} else if v.MayChange {
+					v.Log = &up
 				}
 			}
 		}
@@ -87,6 +92,11 @@ func (s *Service) pageCameras(w http.ResponseWriter, r *http.Request) {
 		if l, ok := s.live[id]; ok {
 			cp := *l
 			cp.Online = now.Sub(l.SeenAt) < onlineFor
+
+			if !v.MayChange {
+				cp.IP = ""
+			}
+
 			v.Live = &cp
 		}
 
@@ -256,12 +266,8 @@ func (s *Service) pageAskLog(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Any person who may operate the module may ask for the logs and read
-	// them: they hold no secrets (docs/device-api.md), and asking only makes
-	// the camera send them once (docs/security-notes.md).
-	if _, paired := s.pairing(r.Context(), id); !paired {
-		problem(w, http.StatusNotFound, CodeNoPairing, "The camera is not paired", id, nil)
-
+	// Only who may read the logs may ask for them.
+	if !s.ownPairing(w, r, id) {
 		return
 	}
 
