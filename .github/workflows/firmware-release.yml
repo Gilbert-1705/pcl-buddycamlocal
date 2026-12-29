@@ -105,6 +105,7 @@ jobs:
 
       - name: Firmware tests
         run: |
+          sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends ffmpeg
           make -C firmware test
           sh firmware/tests/bootscript.sh
 

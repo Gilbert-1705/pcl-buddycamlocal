@@ -33,7 +33,7 @@ LDFLAGS  := -Wl,--gc-sections -Wl,--allow-shlib-undefined -Wl,-z,relro -Wl,-z,no
 LDLIBS   := -lrockit -lrkaiq -lpthread
 
 SRCS     := src/main.c src/log.c src/config.c src/http.c src/picture.c src/camera.c src/server.c src/board.c \
-	src/json.c src/overlay.c src/tls.c src/pcl.c src/update.c src/update_parse.c src/clock.c
+	src/json.c src/overlay.c src/tls.c src/pcl.c src/update.c src/update_parse.c src/clock.c src/video.c src/rtsp.c src/rtsp_server.c
 HDRS     := $(wildcard src/*.h) src/third_party/bcl_mbedtls_config.h
 CAMD     := $(BUILD)/camd
 
@@ -41,7 +41,6 @@ CAMD     := $(BUILD)/camd
 MBEDTLS  := $(DEPS)/mbedtls
 DEPFLAGS := -I$(MBEDTLS)/include -Isrc/third_party -I$(DEPS)/jsmn \
 	-DMBEDTLS_CONFIG_FILE='"bcl_mbedtls_config.h"'
-MBED_SRCS := $(wildcard $(MBEDTLS)/library/*.c)
 MBED_ARM  := $(BUILD)/arm/libmbedtls.a
 
 .PHONY: all camd test sdcard clean print-sdk-commit check-conf deps pcl-host
@@ -60,7 +59,7 @@ deps $(DEPS)/mbedtls/.commit $(DEPS)/jsmn/.commit:
 $(MBED_ARM): src/third_party/bcl_mbedtls_config.h | $(SDK)/.commit $(DEPS)/mbedtls/.commit
 	@rm -rf $(BUILD)/arm/mbedtls && mkdir -p $(BUILD)/arm/mbedtls
 	@echo "  mbedtls (arm)"
-	@cd $(BUILD)/arm/mbedtls && for f in $(abspath $(MBED_SRCS)); do \
+	@cd $(BUILD)/arm/mbedtls && for f in $(abspath $(MBEDTLS))/library/*.c; do \
 		$(abspath $(CROSS))gcc -O2 -march=armv7-a -mfpu=neon -mfloat-abi=hard -ffunction-sections \
 		-fdata-sections -fstack-protector-strong -D_FORTIFY_SOURCE=2 \
 		$(patsubst -I%,-I$(abspath .)/%,$(filter -I%,$(DEPFLAGS))) $(filter -D%,$(DEPFLAGS)) \
@@ -73,19 +72,25 @@ $(CAMD): $(SRCS) $(HDRS) $(MBED_ARM) | $(SDK)/.commit $(DEPS)/jsmn/.commit
 	$(CROSS)gcc $(CFLAGS) $(ARMFLAGS) $(DEPFLAGS) -o $@ $(SRCS) $(MBED_ARM) $(LDFLAGS) $(LDLIBS)
 	$(CROSS)strip $@
 
-# Host tests: parser, authentication, picture sharing. Built with the host
+MBED_HOST := $(BUILD)/host/libmbedtls.a
+RTSP_SRCS := src/rtsp_server.c src/rtsp.c src/video.c src/picture.c src/http.c src/config.c src/log.c
+
+# Host tests: parser, authentication, picture sharing, video. Built with the host
 # compiler and sanitizers; no camera code is involved.
 TEST_SRCS := tests/test_main.c src/log.c src/config.c src/http.c src/picture.c src/json.c src/overlay.c src/pcl.c \
-	src/update_parse.c src/clock.c
-test: | $(DEPS)/jsmn/.commit
+	src/update_parse.c src/clock.c src/video.c src/rtsp.c
+test: $(MBED_HOST) | $(DEPS)/jsmn/.commit
 	@mkdir -p $(BUILD)
 	$(CC) -O1 -g -std=gnu11 $(WARN) -fsanitize=address,undefined -fno-omit-frame-pointer \
-		-DPCL_HOST_TEST -Isrc -I$(DEPS)/jsmn -o $(BUILD)/tests $(TEST_SRCS) -lpthread
+		-DPCL_HOST_TEST $(DEPFLAGS) -Isrc -o $(BUILD)/tests $(TEST_SRCS) $(MBED_HOST) -lpthread
 	$(BUILD)/tests
 	$(CC) -O1 -g -std=gnu11 $(WARN) -fsanitize=address,undefined -fno-omit-frame-pointer \
 		-Isrc -o $(BUILD)/server_main tests/server_main.c src/server.c src/log.c src/config.c src/http.c \
 		src/picture.c -lpthread
 	tests/server.sh $(BUILD)/server_main
+	$(CC) -O1 -g -std=gnu11 $(WARN) -fsanitize=address,undefined -fno-omit-frame-pointer \
+		$(DEPFLAGS) -Isrc -o $(BUILD)/rtsp_main tests/rtsp_main.c $(RTSP_SRCS) $(MBED_HOST) -lpthread
+	tests/rtsp.sh $(BUILD)/rtsp_main
 	tests/bootscript.sh
 
 sdcard: $(CAMD)
@@ -105,11 +110,10 @@ sdcard: $(CAMD)
 
 # The Connect Local client on the host, for tests/pcl-e2e.sh (needs a
 # Connect Local with the extension; see that script).
-MBED_HOST := $(BUILD)/host/libmbedtls.a
 $(MBED_HOST): src/third_party/bcl_mbedtls_config.h | $(DEPS)/mbedtls/.commit
 	@rm -rf $(BUILD)/host/mbedtls && mkdir -p $(BUILD)/host/mbedtls
 	@echo "  mbedtls (host)"
-	@cd $(BUILD)/host/mbedtls && for f in $(abspath $(MBED_SRCS)); do \
+	@cd $(BUILD)/host/mbedtls && for f in $(abspath $(MBEDTLS))/library/*.c; do \
 		$(CC) -O1 -g $(patsubst -I%,-I$(abspath .)/%,$(filter -I%,$(DEPFLAGS))) $(filter -D%,$(DEPFLAGS)) \
 		-c $$f || exit 1; done
 	ar rcs $@ $(BUILD)/host/mbedtls/*.o

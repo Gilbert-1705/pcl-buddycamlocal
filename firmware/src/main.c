@@ -1,7 +1,8 @@
 /* camd - camera daemon of pcl-buddycamlocal for the Buddy3D camera (RV1103).
  *
  * JPEG pictures on request over HTTP with Basic auth, for programs on the
- * local network (timelapse, bed check), and, with pcl_url set, reports to
+ * local network (timelapse, bed check), H.264 video over RTSP (off by
+ * default), and, with pcl_url set, reports to
  * the BuddyCam Local extension in Prusa Connect Local (pcl.c). */
 #include <signal.h>
 #include <stdatomic.h>
@@ -18,6 +19,7 @@
 #include "config.h"
 #include "log.h"
 #include "pcl.h"
+#include "rtsp_server.h"
 #include "update.h"
 #include "server.h"
 
@@ -57,7 +59,7 @@ static void usage(const char *argv0)
 int main(int argc, char **argv)
 {
 	const char *conf = NULL, *dir = NULL, *problem;
-	int c, check_only = 0, serving = 0, rc = 1;
+	int c, check_only = 0, serving = 0, streaming = 0, rc = 1;
 
 	config_defaults(&cfg);
 
@@ -112,8 +114,10 @@ int main(int argc, char **argv)
 		ERR("%s", problem);
 	else if (cfg.still_port > 0)
 		serving = !server_start();
-	/* LED on = pictures are served */
-	if (cfg.led && serving)
+	if (!problem && cfg.rtsp)
+		streaming = !rtsp_server_start();
+	/* LED on = pictures or video are served */
+	if (cfg.led && (serving || streaming))
 		board_status_led(1);
 
 	pcl_start();
@@ -132,6 +136,8 @@ int main(int argc, char **argv)
 out:
 	if (serving)
 		server_stop();
+	if (streaming)
+		rtsp_server_stop();
 	camera_stop();
 	board_status_led(0);
 	return rc;

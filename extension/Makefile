@@ -54,7 +54,7 @@ ui-build: core
 # parser check (see .github/workflows/ci.yml).
 test: core-sdk
 	go vet ./... && go test -count=1 ./...
-	cd ui && node --experimental-strip-types --test src/conf.test.ts
+	cd ui && node --experimental-strip-types --test src/conf.test.ts src/copy.test.ts
 	cd tools/manifest-check && go run . ../../module.yaml
 
 check: core

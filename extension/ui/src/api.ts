@@ -8,6 +8,9 @@ const base = ((): string => {
   return cut > 0 ? path.slice(0, cut) : path.replace(/\/[^/]*$/, '');
 })();
 
+/** The module's namespace, the last part of that address. */
+export const namespace = base.slice(base.lastIndexOf('/') + 1);
+
 /** An answer that was not 2xx, with the problem's code and setting. */
 export class Refused extends Error {
   constructor(
@@ -76,6 +79,9 @@ export interface Settings {
   still_user?: string;
   ircut?: number;
   led?: number;
+  rtsp?: number;
+  rtsp_fps?: number;
+  rtsp_kbps?: number;
 }
 
 export interface Pairing {

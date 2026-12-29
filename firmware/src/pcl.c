@@ -54,7 +54,7 @@ static char remote_password[CFG_STR_MAX];
 
 static const char *const remote_keys[] = {
 	"width", "height", "flip", "still_quality", "still_min_interval_ms", "still_max_clients",
-	"still_user", "still_password", "ircut", "led",
+	"still_user", "still_password", "ircut", "led", "rtsp", "rtsp_fps", "rtsp_kbps",
 };
 
 void pcl_set_dir(const char *d)

@@ -23,6 +23,10 @@ void config_defaults(struct config *c)
 	c->still_max_clients = 4;
 	snprintf(c->still_user, sizeof(c->still_user), "%s", "camera");
 	c->still_password[0] = '\0';
+	c->rtsp = 0;
+	c->rtsp_port = 554;
+	c->rtsp_fps = 15;
+	c->rtsp_kbps = 2000;
 	c->ircut = 1;
 	c->led = 1;
 }
@@ -123,6 +127,10 @@ static const struct key keys[] = {
 	{ "still_max_clients", K_INT, OFF(still_max_clients), 1, 8, NULL, 0 },
 	{ "still_user", K_STR, OFF(still_user), 1, 32, valid_user, 0 },
 	{ "still_password", K_STR, OFF(still_password), 12, 64, NULL, 1 },
+	{ "rtsp", K_INT, OFF(rtsp), 0, 1, NULL, 0 },
+	{ "rtsp_port", K_INT, OFF(rtsp_port), 1, 65535, NULL, 0 },
+	{ "rtsp_fps", K_INT, OFF(rtsp_fps), 5, 30, NULL, 0 },
+	{ "rtsp_kbps", K_INT, OFF(rtsp_kbps), 250, 6000, NULL, 0 },
 	{ "ircut", K_INT, OFF(ircut), 0, 1, NULL, 0 },
 	{ "led", K_INT, OFF(led), 0, 1, NULL, 0 },
 	{ "pcl_url", K_STR, OFF(pcl_url), 12, CFG_STR_MAX - 1, valid_url, 1 },
@@ -270,6 +278,10 @@ const char *config_check(const struct config *c)
 {
 	if (c->still_port > 0 && !c->still_password[0])
 		return "still_password is not set (12 to 64 characters); /still stays off";
+	if (c->rtsp && !c->still_password[0])
+		return "rtsp needs still_password (12 to 64 characters); pictures and video stay off";
+	if (c->rtsp && c->rtsp_port == c->still_port)
+		return "rtsp_port and still_port must differ";
 	if (c->width % 16 || c->height % 2)
 		return "width must be a multiple of 16 and height even";
 	return NULL;

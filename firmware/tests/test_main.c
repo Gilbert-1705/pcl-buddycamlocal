@@ -15,6 +15,8 @@
 #include "overlay.h"
 #include "pcl.h"
 #include "update.h"
+#include "rtsp.h"
+#include "video.h"
 #include "clock.h"
 
 const char *log_clock(void) { return "00:00:00"; }
@@ -52,6 +54,12 @@ static void test_config(void)
 	CHECK(line(&c, "wifi_psk=\"whatever it is\"") == 1); /* boot script's */
 	CHECK(line(&c, "hostname=cam-1") == 1);
 
+	CHECK(c.rtsp == 0 && line(&c, "rtsp=1") == 0 && c.rtsp == 1);
+	c.still_port = 0;
+	CHECK(config_check(&c) && strstr(config_check(&c), "rtsp")); /* video needs the password too */
+	c.still_port = 80;
+	CHECK(line(&c, "rtsp=0") == 0 && line(&c, "rtsp=2") == -1);
+	CHECK(line(&c, "rtsp_fps=31") == -1 && line(&c, "rtsp_kbps=100") == -1 && line(&c, "rtsp_port=0") == -1);
 	CHECK(line(&c, "still_quality=90") == 0 && c.still_quality == 90);
 	CHECK(line(&c, "still_quality = \"70\"") == 0 && c.still_quality == 70);
 	CHECK(line(&c, "still_quality=100") == -1 && c.still_quality == 70);
@@ -511,6 +519,153 @@ static void test_clock(void)
 	CHECK(config_line(&c, line, &why) == 1 && !c.ntp_server[0]);
 }
 
+/* ---- video ring and RTSP ---- */
+
+static const uint8_t key_frame[] = { 0, 0, 0, 1, 0x67, 0x4d, 0x00, 0x28, 0xaa, 0, 0, 0, 1, 0x68, 0xee, 0x3c,
+				     0, 0, 1, 0x65, 1, 2, 3 };
+static const uint8_t p_frame[] = { 0, 0, 0, 1, 0x41, 9, 8 };
+
+static void test_video(void)
+{
+	struct video_viewer a, b, more;
+	struct video_frame *f;
+	uint8_t s[VIDEO_PARAM_MAX], p[VIDEO_PARAM_MAX];
+	size_t sl, pl, pos = 0, n;
+	const uint8_t *nal;
+
+	nal = video_nal(key_frame, sizeof(key_frame), &pos, &n);
+	CHECK(nal && n == 5 && nal[0] == 0x67);
+	nal = video_nal(key_frame, sizeof(key_frame), &pos, &n);
+	CHECK(nal && n == 3 && nal[0] == 0x68);
+	nal = video_nal(key_frame, sizeof(key_frame), &pos, &n);
+	CHECK(nal && n == 4 && nal[0] == 0x65);
+	CHECK(!video_nal(key_frame, sizeof(key_frame), &pos, &n));
+	pos = 0;
+	CHECK(!video_nal(key_frame, 3, &pos, &n));
+
+	CHECK(!video_wanted());
+	CHECK(video_params(s, &sl, p, &pl, 10) == -1);
+	CHECK(video_join(&a) == 0 && video_wanted() && video_take_key_request() && !video_take_key_request());
+	CHECK(video_next(&a, 10) == NULL);
+	video_publish(p_frame, sizeof(p_frame), 1); /* no key frame yet: not for a */
+	CHECK(video_next(&a, 10) == NULL);
+	video_publish(key_frame, sizeof(key_frame), 2);
+	video_publish(p_frame, sizeof(p_frame), 3);
+	CHECK(video_params(s, &sl, p, &pl, 10) == 0 && sl == 5 && pl == 3 && s[0] == 0x67 && p[0] == 0x68);
+	CHECK((f = video_next(&a, 10)) && f->key && f->taken_us == 2);
+	video_put(f);
+	CHECK((f = video_next(&a, 10)) && !f->key && f->taken_us == 3);
+	video_put(f);
+
+	CHECK(video_join(&b) == 0 && video_join(&more) == -1 && video_viewers() == 2);
+	video_take_key_request();
+	/* a slow viewer: more frames than the ring holds, then a key frame */
+	for (int i = 0; i < 100; i++)
+		video_publish(p_frame, sizeof(p_frame), 10);
+	CHECK(video_next(&a, 10) == NULL && video_take_key_request());
+	video_publish(key_frame, sizeof(key_frame), 11);
+	CHECK((f = video_next(&a, 10)) && f->key && f->taken_us == 11);
+	/* held by a viewer while the ring moves on */
+	uint8_t *big = calloc(1, 200 * 1024);
+	for (int i = 0; i < 8; i++)
+		video_publish(big, 200 * 1024, 12);
+	CHECK(f->taken_us == 11 && f->data[4] == 0x67);
+	video_put(f);
+	video_take_key_request();
+	video_publish(big, 0, 13); /* empty: refused, asks for a key frame */
+	CHECK(video_take_key_request());
+	free(big);
+	video_leave(&a);
+	video_leave(&b);
+	CHECK(video_viewers() == 0 && video_wanted()); /* a few seconds longer */
+}
+
+static int parse_rtsp(struct rtsp_request *r, const char *s) { return rtsp_parse(s, strlen(s), r); }
+
+struct packets { int n, marks, ok; size_t payload; uint8_t joined[8000]; };
+
+static int collect(void *ctx, const uint8_t *h, size_t hl, const uint8_t *b, size_t bl)
+{
+	struct packets *p = ctx;
+
+	p->ok = p->ok && h[0] == '$' && ((size_t)h[2] << 8 | h[3]) == hl - 4 + bl && bl <= RTP_PAYLOAD_MAX;
+	p->marks += h[5] >> 7;
+	memcpy(p->joined + p->payload, b, bl);
+	p->payload += bl;
+	p->n++;
+	return 0;
+}
+
+static void test_rtsp(void)
+{
+	struct rtsp_request r;
+	char big[RTSP_MAX_REQUEST + 100], out[16];
+	struct rtp_state st = { .channel = 2, .seq = 65535 };
+	struct packets p = { .ok = 1 };
+	uint8_t nal[3000];
+
+	CHECK(pcl_remote_key("rtsp") && pcl_remote_key("rtsp_kbps") && !pcl_remote_key("rtsp_port"));
+	CHECK(parse_rtsp(&r, "DESCRIBE rtsp://cam:554/video RTSP/1.0\r\nCSeq: 7\r\n\r\n") == 0);
+	CHECK(r.method == RTSP_DESCRIBE && r.cseq == 7 && !strcmp(r.path, "/video"));
+	CHECK(parse_rtsp(&r, "OPTIONS * RTSP/1.0\r\nCSeq: 1\r\n\r\n") == 0 && r.method == RTSP_OPTIONS);
+	CHECK(parse_rtsp(&r, "OPTIONS rtsp://cam RTSP/1.0\r\nCSeq: 1\r\n\r\n") == 0 && !strcmp(r.path, "/"));
+	CHECK(parse_rtsp(&r, "PAUSE rtsp://c/video RTSP/1.0\r\nCSeq: 1\r\n\r\n") == 0 && r.method == RTSP_OTHER);
+	CHECK(parse_rtsp(&r, "GET / HTTP/1.1\r\n\r\n") == -1);
+	CHECK(parse_rtsp(&r, "PLAY rtsp://c/video RTSP/1.0\r\n\r\n") == -1); /* no CSeq */
+	CHECK(parse_rtsp(&r, "PLAY rtsp://c/video RTSP/1.0\r\nCSeq: 1x\r\n\r\n") == -1);
+	CHECK(parse_rtsp(&r, "PLAY rtsp://c/video RTSP/1.0\r\nCSeq: 99999999999\r\n\r\n") == -1);
+	CHECK(parse_rtsp(&r, "PLAY rtsp://c/video RTSP/1.0\r\nCSeq: 1\r\nContent-Length: -5\r\n\r\n") == -1);
+	CHECK(parse_rtsp(&r, "PLAY rtsp://c/video RTSP/1.0\r\nCSeq: 1\r\nContent-Length: 99999\r\n\r\n") == -1);
+	CHECK(parse_rtsp(&r, "PLAY rtsp://c/vi\x01""deo RTSP/1.0\r\nCSeq: 1\r\n\r\n") == -1);
+	CHECK(parse_rtsp(&r, "PLAY ftp://c/video RTSP/1.0\r\nCSeq: 1\r\n\r\n") == -1);
+	CHECK(parse_rtsp(&r, "PLAY\r\n\r\n") == -1 && parse_rtsp(&r, "\r\n\r\n") == -1);
+	snprintf(big, sizeof(big), "PLAY rtsp://c/%0100d RTSP/1.0\r\nCSeq: 1\r\n\r\n", 1);
+	CHECK(parse_rtsp(&r, big) == -1);
+	snprintf(big, sizeof(big), "PLAY rtsp://c/video RTSP/1.0\r\nCSeq: 1\r\nAuthorization: %0600d\r\n\r\n", 1);
+	CHECK(parse_rtsp(&r, big) == -1);
+
+	/* the answer worked out with md5sum: camera:camera:test-password-123,
+	 * DESCRIBE:rtsp://cam/video */
+	const char *nonce = "00112233445566778899aabbccddeeff";
+	snprintf(big, sizeof(big), "DESCRIBE rtsp://cam/video RTSP/1.0\r\nCSeq: 1\r\nAuthorization: Digest "
+		 "username=\"camera\", realm=\"camera\", nonce=\"%s\", uri=\"rtsp://cam/video\", response=\"%s\"\r\n\r\n",
+		 nonce, "d3710315eb2ac03869edf196f7a82b0f");
+	CHECK(parse_rtsp(&r, big) == 0);
+	CHECK(rtsp_digest_ok(&r, nonce, "camera", "test-password-123"));
+	CHECK(!rtsp_digest_ok(&r, nonce, "camera", "test-password-124"));
+	CHECK(!rtsp_digest_ok(&r, nonce, "other", "test-password-123"));
+	CHECK(!rtsp_digest_ok(&r, "ff112233445566778899aabbccddeeff", "camera", "test-password-123"));
+	CHECK(!rtsp_digest_ok(&r, nonce, "camera", ""));
+	snprintf(r.method_name, sizeof(r.method_name), "SETUP"); /* an answer for another method */
+	CHECK(!rtsp_digest_ok(&r, nonce, "camera", "test-password-123"));
+	static const char *const bad[] = { "Digest ", "Digest username", "Digest username=\"camera", "Digest ,,,=", "Basic x",
+					   "Digest response=\"\", nonce=\"\", uri=\"\", username=\"\"" };
+	for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
+		snprintf(r.authorization, sizeof(r.authorization), "%s", bad[i]);
+		CHECK(!rtsp_digest_ok(&r, nonce, "camera", "test-password-123"));
+	}
+
+	CHECK(rtsp_interleaved("RTP/AVP/TCP;unicast;interleaved=2-3") == 2);
+	CHECK(rtsp_interleaved("RTP/AVP;unicast;client_port=5000-5001, RTP/AVP/TCP;interleaved=0-1") == 0);
+	CHECK(rtsp_interleaved("RTP/AVP/TCP;unicast") == 0);
+	CHECK(rtsp_interleaved("RTP/AVP;unicast;client_port=5000-5001") == -1);
+	CHECK(rtsp_interleaved("RTP/AVP/TCP;interleaved=255-256") == -1 && rtsp_interleaved("") == -1);
+
+	CHECK(base64_encode((const uint8_t *)"fo", 2, out, sizeof(out)) == 4 && !strcmp(out, "Zm8="));
+	CHECK(base64_encode((const uint8_t *)"foobar", 6, out, sizeof(out)) == 8 && !strcmp(out, "Zm9vYmFy"));
+	CHECK(base64_encode(nal, 13, out, sizeof(out)) == -1);
+
+	for (size_t i = 0; i < sizeof(nal); i++)
+		nal[i] = (uint8_t)i;
+	nal[0] = 0x65;
+	CHECK(rtp_send_nal(&st, nal, sizeof(nal), 1, collect, &p) == 0);
+	CHECK(p.n == 3 && p.marks == 1 && p.ok && st.seq == 2); /* seq wraps */
+	CHECK(p.payload == sizeof(nal) - 1 && !memcmp(p.joined, nal + 1, p.payload));
+	memset(&p, 0, sizeof(p));
+	p.ok = 1;
+	CHECK(rtp_send_nal(&st, nal, RTP_PAYLOAD_MAX, 0, collect, &p) == 0 && p.n == 1 && !p.marks && p.ok);
+}
+
 int main(void)
 {
 	test_long_line();
@@ -524,6 +679,8 @@ int main(void)
 	test_pcl();
 	test_update();
 	test_clock();
+	test_video();
+	test_rtsp();
 	printf("%d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;
 }
