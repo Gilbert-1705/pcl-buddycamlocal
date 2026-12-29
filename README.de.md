@@ -85,13 +85,14 @@ im Tab Cameras liefert H.264-Video unter
 rtsp://<kamera>:554/video
 ```
 
-für Home Assistant, VLC, ffmpeg oder einen Rekorder, mit Benutzer und Passwort
-der Bilder. Standard: 15 Bilder pro Sekunde bei etwa 2 Mbit/s (`rtsp_fps`,
+für Connect Local, Home Assistant, VLC, ffmpeg oder einen Rekorder, mit Benutzer
+und Passwort der Bilder. Standard: 15 Bilder pro Sekunde bei etwa 2 Mbit/s (`rtsp_fps`,
 `rtsp_kbps`), in der eingestellten Bildgröße. Höchstens zwei Zuschauer; der
 Encoder läuft nur, solange jemand zuschaut. Das Video geht nur über TCP; die
 meisten Player stellen sich selbst um, andere brauchen eine Einstellung wie
-`-rtsp_transport tcp`. Das Video ist nicht verschlüsselt, und Browser (also
-auch Connect Local) können RTSP nicht abspielen.
+`-rtsp_transport tcp`. Das Video ist nicht verschlüsselt. Connect Local
+zeigt es live, wenn diese Adresse als Stream der Kamera eines Druckers
+eingetragen ist; ein Browser allein kann RTSP nicht abspielen.
 
 ### Updates (0.3.0)
 

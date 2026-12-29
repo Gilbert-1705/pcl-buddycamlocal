@@ -5,17 +5,17 @@ All notable changes to this project are documented here. Versions follow
 
 ## [Unreleased]
 
-## [0.5.0]
+## [0.5.0] - 2026-12-29
 
-Holds the security fixes of 0.4.1.
+Holds the fixes from Prusa's review of 0.4.0, listed under 0.4.1.
 
 ### Added
-- H.264 video over RTSP at `rtsp://<camera>:554/video` for Home Assistant,
-  VLC or a recorder. Off by default (`rtsp`, `rtsp_port`, `rtsp_fps`,
-  `rtsp_kbps`; all but the port also on the Cameras tab). RTSP Digest with the
-  picture user and password, TCP only, at most two viewers, and the encoder
-  runs only while somebody watches. The log says how long a viewer watched and
-  why the connection ended.
+- H.264 video over RTSP at `rtsp://<camera>:554/video` for a printer's camera
+  in Connect Local, Home Assistant, VLC or a recorder. Off by default (`rtsp`,
+  `rtsp_port`, `rtsp_fps`, `rtsp_kbps`; all but the port also on the Cameras
+  tab). RTSP Digest with the picture user and password, TCP only, at most two
+  viewers, and the encoder runs only while somebody watches. The log says how
+  long a viewer watched and why the connection ended.
 - A page in the sidebar with one line per camera, for going through several
   quickly. An operator can switch it off under *Where it shows*.
 - *Take over from* in a camera's settings fills the form with the settings of
@@ -29,7 +29,7 @@ The start script is unchanged: the update needs no restart of the camera.
 ## [0.4.1] - 2026-12-28
 
 Fixes from Prusa's review of 0.4.0. The firmware is unchanged apart from its
-version.
+version. Not released on its own; 0.5.0 holds these fixes.
 
 ### Security
 - Unpairing a camera drops a new picture password the camera had not taken

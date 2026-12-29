@@ -28,9 +28,9 @@ shows*. And two tabs under Settings → Extensions → BuddyCam Local:
     upload an update for it or unpair it. The settings of another camera the
     same person paired can be taken over into the form, except orientation,
     picture user and password.
-  - Settings include H.264 video over RTSP for Home Assistant, VLC or a
-    recorder. It is off until switched on, needs firmware 0.5.0, and is not
-    shown in Connect Local.
+  - Settings include H.264 video over RTSP for a printer's camera in Connect
+    Local, Home Assistant, VLC or a recorder. It is off until switched on and
+    needs firmware 0.5.0.
 - **Camera setup**: fills in `camera.conf` for the camera's SD card (Wi-Fi,
   address, time, picture password, Connect Local link), checked by the same
   rules as the firmware. It runs in the browser; nothing typed there is sent
