@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "BuddyCam Local",
-    "version": "0.4.0",
+    "version": "0.4.1",
     "description": "Device and page API of BuddyCam Local. See docs/device-api.md."
   },
   "paths": {
@@ -106,7 +106,7 @@
       "get": {
         "operationId": "listCameras",
         "summary": "List cameras",
-        "description": "Every camera with its pairing, live status, settings and last log.",
+        "description": "Every camera with its pairing and live status; its address, settings and last log only for the person who paired it.",
         "responses": {
           "200": {
             "description": "OK"
@@ -245,7 +245,7 @@
       "post": {
         "operationId": "askCameraLog",
         "summary": "Ask a camera for its logs",
-        "description": "The camera uploads its logs with its next state call.",
+        "description": "The camera uploads its logs with its next state call. Only for the person who paired it.",
         "responses": {
           "200": {
             "description": "OK"

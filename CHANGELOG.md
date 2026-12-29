@@ -5,6 +5,21 @@ All notable changes to this project are documented here. Versions follow
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-28
+
+Fixes from Prusa's review of 0.4.0. The firmware is unchanged apart from its
+version.
+
+### Security
+- Unpairing a camera drops a new picture password the camera had not taken
+  yet; before, the next key paired under the same camera id received it.
+  Logs, an update on offer and open requests go with it. Pairing drops them
+  too, which clears records left by earlier versions.
+- The page links only to private addresses (RFC 1918) for a camera waiting
+  to be paired; before, any IPv4 address was taken.
+- A camera's address, settings and logs are only shown to the person who
+  paired it, and only that person can ask for its logs.
+
 ## [0.4.0] - 2026-12-24
 
 First release for the Prusa Plugin Marketplace.

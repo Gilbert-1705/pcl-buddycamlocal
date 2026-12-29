@@ -19,10 +19,11 @@ Two tabs under Settings → Extensions → BuddyCam Local:
   *Add a camera* walks through settings file, network, start, picture and
   pairing. A camera is paired with the six-digit code drawn into its own
   picture.
-  - Anyone signed in sees the cameras, may pair a waiting one, fetch logs
-    and forget a camera nobody has paired.
-  - Only the person who paired a camera may rename it, change its settings,
-    restart it, upload an update for it or unpair it.
+  - Anyone signed in sees the cameras and their status, may pair a waiting
+    one and forget a camera nobody has paired.
+  - Only the person who paired a camera sees its address, settings and logs,
+    and may rename it, change its settings, fetch its logs, restart it,
+    upload an update for it or unpair it.
 - **Camera setup**: fills in `camera.conf` for the camera's SD card (Wi-Fi,
   address, time, picture password, Connect Local link), checked by the same
   rules as the firmware. It runs in the browser; nothing typed there is sent

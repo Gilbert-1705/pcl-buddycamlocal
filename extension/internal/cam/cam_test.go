@@ -134,7 +134,7 @@ func (r *rig) device(path string, body map[string]any) (int, map[string]any) {
 func (r *rig) pair() {
 	r.t.Helper()
 
-	hello := map[string]any{"camera": camID, "key": camKey, "pair_code": "482913", "firmware": "0.2.0", "ip": "192.0.2.20"}
+	hello := map[string]any{"camera": camID, "key": camKey, "pair_code": "482913", "firmware": "0.2.0", "ip": "192.168.1.20"}
 	if code, out := r.device("/device/v1/hello", hello); code != 403 || out["code"] != CodePairingRequired {
 		r.t.Fatalf("hello unpaired: %d %v", code, out)
 	}
@@ -150,7 +150,7 @@ func (r *rig) state(rev int, settingsError string) map[string]any {
 	code, out := r.device("/device/v1/state", map[string]any{
 		"camera": camID, "key": camKey, "settings_rev": rev,
 		"status": map[string]any{"firmware": "0.2.0", "uptime_s": 60, "fps": 30, "mem_available_kb": 6100,
-			"rssi_dbm": -55, "ip": "192.0.2.20", "settings_error": settingsError},
+			"rssi_dbm": -55, "ip": "192.168.1.20", "settings_error": settingsError},
 	})
 	if code != 200 {
 		r.t.Fatalf("state: %d %v", code, out)
@@ -304,13 +304,17 @@ func TestLogRequestAndUpload(t *testing.T) {
 	r.pair()
 
 	// Offline: no request.
-	if code, out, _ := r.do(other, "POST", "/cameras/"+camID+"/log", nil); code != 409 || out["code"] != CodeOffline {
+	if code, out, _ := r.do(owner, "POST", "/cameras/"+camID+"/log", nil); code != 409 || out["code"] != CodeOffline {
 		t.Fatalf("log offline: %d %v", code, out)
 	}
 
 	r.state(0, "")
 
-	if code, _, body := r.do(other, "POST", "/cameras/"+camID+"/log", nil); code != 202 {
+	if code, out, _ := r.do(other, "POST", "/cameras/"+camID+"/log", nil); code != 403 || out["code"] != CodeNotYourPairing {
+		t.Fatalf("ask log as other: %d %v", code, out)
+	}
+
+	if code, _, body := r.do(owner, "POST", "/cameras/"+camID+"/log", nil); code != 202 {
 		t.Fatalf("ask log: %d %s", code, body)
 	}
 
@@ -505,7 +509,7 @@ func TestAFailingStoreIsNamed(t *testing.T) {
 func TestNothingStoredBeforePairing(t *testing.T) {
 	r := newRig(t)
 
-	hello := map[string]any{"camera": camID, "key": camKey, "pair_code": "482913", "firmware": "0.2.1", "ip": "192.0.2.20"}
+	hello := map[string]any{"camera": camID, "key": camKey, "pair_code": "482913", "firmware": "0.2.1", "ip": "192.168.1.20"}
 	if code, _ := r.device("/device/v1/hello", hello); code != 403 {
 		t.Fatalf("hello: %d", code)
 	}
@@ -516,7 +520,7 @@ func TestNothingStoredBeforePairing(t *testing.T) {
 
 	// The page lists it from memory, with the address for the picture link.
 	_, _, body := r.do(owner, "GET", "/cameras", nil)
-	if !strings.Contains(body, `"state":"pending"`) || !strings.Contains(body, `"address":"192.0.2.20"`) ||
+	if !strings.Contains(body, `"state":"pending"`) || !strings.Contains(body, `"address":"192.168.1.20"`) ||
 		!strings.Contains(body, `"firmware":"0.2.1"`) || strings.Contains(body, "482913") {
 		t.Fatalf("cameras: %s", body)
 	}
@@ -581,5 +585,154 @@ func TestDeviceBodiesMayCarryMore(t *testing.T) {
 		"status": map[string]any{"firmware": "9.9.9", "uptime_s": 1, "fps": 30, "new_field": "x"}}
 	if code, out := r.device("/device/v1/state", body); code != 200 {
 		t.Fatalf("state with more fields: %d %v", code, out)
+	}
+}
+
+func (r *rig) camera(who string) map[string]any {
+	r.t.Helper()
+
+	_, out, body := r.do(who, "GET", "/cameras", nil)
+
+	list, _ := out["cameras"].([]any)
+	if len(list) != 1 {
+		r.t.Fatalf("cameras as %s: %s", who, body)
+	}
+
+	return list[0].(map[string]any)
+}
+
+// pairAs pairs camID with another key, by another person.
+func (r *rig) pairAs(who, key string) {
+	r.t.Helper()
+
+	r.device("/device/v1/hello", map[string]any{"camera": camID, "key": key, "pair_code": "135790", "ip": "192.168.1.21"})
+
+	if code, _, body := r.do(who, "POST", "/cameras/"+camID+"/pair", map[string]any{"code": "135790"}); code != 200 {
+		r.t.Fatalf("pair as %s: %d %s", who, code, body)
+	}
+}
+
+// BC-29: a picture password the camera never took, and the logs, end with
+// the pairing. The next key paired under the same id gets neither.
+func TestUnpairingLeavesNothingForTheNextKey(t *testing.T) {
+	r := newRig(t)
+	r.pair()
+	r.state(0, "")
+	r.do(owner, "POST", "/cameras/"+camID+"/log", nil)
+
+	req, _ := r.state(0, "")["log"].(string)
+	if code, out := r.device("/device/v1/log", map[string]any{"camera": camID, "key": camKey, "request": req, "boot": "b", "camd": "c"}); code != 204 {
+		t.Fatalf("log: %d %v", code, out)
+	}
+
+	if code, _, body := r.do(owner, "PUT", "/cameras/"+camID+"/settings", map[string]any{"flip": 3, "still_password": goodPw}); code != 200 {
+		t.Fatalf("settings: %d %s", code, body)
+	}
+
+	r.do(owner, "POST", "/cameras/"+camID+"/restart", map[string]any{"what": "camera"})
+
+	if code, _, _ := r.do(owner, "DELETE", "/cameras/"+camID+"/pair", nil); code != 200 {
+		t.Fatalf("unpair: %d", code)
+	}
+
+	for k, v := range r.store.m {
+		if strings.Contains(string(v), goodPw) || k == "log/"+camID {
+			t.Fatalf("left after unpairing: %s %s", k, v)
+		}
+	}
+
+	key := strings.Repeat("c3", 32)
+	r.pairAs(other, key)
+
+	code, out := r.device("/device/v1/hello", map[string]any{"camera": camID, "key": key})
+	if s, _ := out["settings"].(map[string]any); code != 200 || s["flip"] != 3.0 || s["still_password"] != nil {
+		t.Fatalf("hello of the next key: %d %v", code, out)
+	}
+
+	code, out = r.device("/device/v1/state", map[string]any{"camera": camID, "key": key, "status": map[string]any{}})
+	if s, _ := out["settings"].(map[string]any); code != 200 || s["still_password"] != nil || out["restart"] != nil || out["log"] != nil {
+		t.Fatalf("state of the next key: %d %v", code, out)
+	}
+}
+
+// A record 0.4.0 left behind still holds the password; pairing drops it.
+func TestPairingDropsAPasswordLeftBefore(t *testing.T) {
+	r := newRig(t)
+	r.store.m["camera/"+camID] = []byte(`{"id":"` + camID + `","name":"Old","settings_rev":4,"pending_password":"` + goodPw + `"}`)
+
+	var rec Record
+	if json.Unmarshal(r.store.m["camera/"+camID], &rec) != nil || rec.PendingPassword != goodPw {
+		t.Fatal("the test record does not match Record")
+	}
+
+	r.pair()
+
+	if out := r.state(0, ""); out["settings_rev"] != 4.0 || strings.Contains(fmt.Sprint(out), goodPw) {
+		t.Fatalf("state: %v", out)
+	}
+}
+
+// BC-30: the address of an unpaired camera becomes a link, so only private
+// ones are taken. The camera can ask to be paired all the same.
+func TestOnlyPrivateAddressesBecomeALink(t *testing.T) {
+	for ip, want := range map[string]any{
+		"192.168.1.20": "192.168.1.20", "10.1.2.3": "10.1.2.3", "172.16.0.1": "172.16.0.1", "172.31.255.254": "172.31.255.254",
+		"172.15.0.1": nil, "172.32.0.1": nil, "203.0.113.9": nil, "8.8.8.8": nil, "127.0.0.1": nil, "169.254.169.254": nil,
+		"0.0.0.0": nil, "192.168.1.999": nil, "192.168.01.2": nil, "::ffff:192.168.1.2": nil, "fd00::1": nil,
+		"192.168.1.20@example.org": nil, "": nil,
+	} {
+		r := newRig(t)
+
+		if code, _ := r.device("/device/v1/hello", map[string]any{"camera": camID, "key": camKey, "pair_code": "482913", "ip": ip}); code != 403 {
+			t.Fatalf("hello with %q: %d", ip, code)
+		}
+
+		if c := r.camera(owner); c["address"] != want {
+			t.Errorf("address for %q: %v", ip, c["address"])
+		}
+	}
+}
+
+// BC-31: address, settings and logs only for the person who paired it.
+func TestOthersDoNotSeeAddressSettingsAndLogs(t *testing.T) {
+	r := newRig(t)
+	r.pair()
+	r.do(owner, "PUT", "/cameras/"+camID+"/settings", map[string]any{"still_user": "doorwatch", "still_password": goodPw})
+	r.state(0, "")
+	r.do(owner, "POST", "/cameras/"+camID+"/log", nil)
+
+	req, _ := r.state(0, "")["log"].(string)
+	r.device("/device/v1/log", map[string]any{"camera": camID, "key": camKey, "request": req, "boot": "bootline", "camd": "camdline"})
+
+	private := []string{"192.168.1.20", "doorwatch", "bootline", "camdline", `"password_pending":true`}
+
+	_, _, body := r.do(owner, "GET", "/cameras", nil)
+	for _, v := range private {
+		if !strings.Contains(body, v) {
+			t.Errorf("the pairer does not see %s: %s", v, body)
+		}
+	}
+
+	for _, who := range []string{other, ""} {
+		_, _, body = r.do(who, "GET", "/cameras", nil)
+		for _, v := range private {
+			if strings.Contains(body, v) {
+				t.Errorf("%q sees %s", who, v)
+			}
+		}
+
+		if !strings.Contains(body, `"online":true`) {
+			t.Errorf("%q does not see the status: %s", who, body)
+		}
+	}
+
+	// Unpaired it belongs to nobody, so nobody sees them.
+	r.do(owner, "DELETE", "/cameras/"+camID+"/pair", nil)
+
+	_, _, body = r.do(owner, "GET", "/cameras", nil)
+	for _, v := range private {
+		if strings.Contains(body, v) {
+			t.Errorf("unpaired, still seen: %s", v)
+		}
 	}
 }
