@@ -6,7 +6,7 @@ Lokale Firmware für die Buddy3D-Druckerkamera, verwaltet aus
 Prusa Connect Local. Die Kamera spricht nur mit deinem eigenen Netz: keine
 Hersteller-App, keine Cloud.
 
-> **Stand: 0.5.0.** Getestet an einer Buddy3D-Kamera eines Prusa CORE One:
+> **Stand: 0.5.1.** Getestet an einer Buddy3D-Kamera eines Prusa CORE One:
 > Bilder über HTTP, RTSP-Video, Kopplung, Status, Einstellungen, Logs, Neustart und signierte Updates mit
 > Rückfall, alles aus Connect Local und ohne API-Token. Nutzung auf eigene
 > Verantwortung, siehe [Sicherheit](#sicherheit).

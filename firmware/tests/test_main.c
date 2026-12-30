@@ -452,6 +452,8 @@ static void test_update(void)
 	CHECK(update_walk(twice, sizeof(twice) - 1, "0.3.0", NULL, NULL, &why) == -1);
 	static const unsigned char notelf[] = "camd 6\n#!/bin/";
 	CHECK(update_walk(notelf, sizeof(notelf) - 1, "0.3.0", NULL, NULL, &why) == -1);
+	static const unsigned char notsh[] = "camd 6\n\x7f" "ELF\x01\x01" "lp_app.sh 5\necho\n";
+	CHECK(update_walk(notsh, sizeof(notsh) - 1, "0.3.0", NULL, NULL, &why) == -1);
 	static const unsigned char toolong[] = "camd 999\n\x7f" "ELF\x01\x01";
 	CHECK(update_walk(toolong, sizeof(toolong) - 1, "0.3.0", NULL, NULL, &why) == -1);
 	static const unsigned char negative[] = "camd -1\n";
