@@ -26,7 +26,7 @@ import (
 
 const (
 	name    = "buddycamlocal"
-	release = extension.Version("0.5.0")
+	release = extension.Version("0.5.1")
 )
 
 //go:embed openapi.json

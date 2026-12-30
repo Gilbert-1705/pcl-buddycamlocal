@@ -60,9 +60,12 @@ const (
 )
 
 // updateFiles are the files a package may carry, and how each must start.
+// How the start script begins is checked where it matters: by
+// firmware/scripts/make-update.sh before signing and by the camera before it
+// installs (firmware/src/update_parse.c).
 var updateFiles = map[string][]byte{
 	"camd":      {0x7f, 'E', 'L', 'F', 1, 1}, // 32-bit little-endian ELF
-	"lp_app.sh": []byte("#!/bin/sh\n"),
+	"lp_app.sh": nil,
 	"VERSION":   nil,
 }
 

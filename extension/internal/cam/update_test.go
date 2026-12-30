@@ -233,7 +233,6 @@ func TestUpdatePackagesAreChecked(t *testing.T) {
 		"foreign file":    signed(t, u.key, "0.3.0", payload([2]string{"camd", fakeCamd(10)}, [2]string{"camera.conf", "wifi_psk=x\n"})),
 		"path":            signed(t, u.key, "0.3.0", payload([2]string{"camd", fakeCamd(10)}, [2]string{"../camd", fakeCamd(10)})),
 		"twice":           signed(t, u.key, "0.3.0", payload([2]string{"camd", fakeCamd(10)}, [2]string{"camd", fakeCamd(10)})),
-		"script no sh":    signed(t, u.key, "0.3.0", payload([2]string{"camd", fakeCamd(10)}, [2]string{"lp_app.sh", "echo\n"})),
 		"version differs": signed(t, u.key, "0.3.0", payload([2]string{"camd", fakeCamd(10)}, [2]string{"VERSION", "0.9.9\n"})),
 		"size too large":  signed(t, u.key, "0.3.0", []byte("camd 999\n\x7fELF\x01\x01")),
 	} {

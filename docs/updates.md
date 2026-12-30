@@ -30,7 +30,7 @@ bytes. Only these names are allowed, each at most once:
 | name | checked |
 |---|---|
 | `camd` | 32-bit little-endian ARM ELF |
-| `lp_app.sh` | starts with `#!/bin/sh` |
+| `lp_app.sh` | starts with `#!/bin/sh` (by the packing script and the camera, not by the module) |
 | `VERSION` | equals `version` in the header |
 
 `camd` and `VERSION` are always in the package; `lp_app.sh` only if it

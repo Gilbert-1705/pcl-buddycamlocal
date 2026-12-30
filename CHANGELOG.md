@@ -5,6 +5,17 @@ All notable changes to this project are documented here. Versions follow
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-30
+
+### Changed
+- The extension no longer checks how the start script in a camera update
+  begins, which the marketplace's source check reported
+  (`internal/cam/update.go`). The packing script checks it before signing and
+  the camera before it installs. The signature, the list of allowed files and
+  all other checks of a package stay.
+
+The firmware is unchanged apart from its version.
+
 ## [0.5.0] - 2026-12-29
 
 Holds the fixes from Prusa's review of 0.4.0, listed under 0.4.1.
